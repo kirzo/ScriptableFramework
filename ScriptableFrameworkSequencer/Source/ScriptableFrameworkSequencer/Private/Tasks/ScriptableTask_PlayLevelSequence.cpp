@@ -55,6 +55,14 @@ void UScriptableTask_PlayLevelSequence::StopTask()
 	}
 }
 
+void UScriptableTask_PlayLevelSequence::ResetTask()
+{
+	if (bRevertOnReset && Player)
+	{
+		Player->Stop();
+	}
+}
+
 void UScriptableTask_PlayLevelSequence::HandleSequenceFinished()
 {
 	Finish();

@@ -29,6 +29,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Scriptable Framework|Action")
 	void Cancel();
 
+	/** Cancels the run if it is still going and resets the action, so tasks with Revert On Reset undo what they did. */
+	UFUNCTION(BlueprintCallable, Category = "Scriptable Framework|Action")
+	void Reset();
+
 	/** Returns true while the action is executing. */
 	UFUNCTION(BlueprintCallable, Category = "Scriptable Framework|Action")
 	bool IsRunning() const { return Action.IsRunning(); }

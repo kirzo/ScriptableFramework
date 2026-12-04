@@ -27,10 +27,15 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Config", meta = (EditCondition = "bWaitUntilFinished"))
 	bool bGoToEndOnCancel = false;
 
+	/** If true, calling Reset() on this task stops the sequence. */
+	UPROPERTY(EditAnywhere, Category = "Config")
+	bool bRevertOnReset = false;
+
 protected:
 	virtual void BeginTask() override;
 	virtual void FinishTask() override;
 	virtual void StopTask() override;
+	virtual void ResetTask() override;
 
 #if WITH_EDITOR
 	virtual FText GetDisplayTitle() const override;

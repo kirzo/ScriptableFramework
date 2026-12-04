@@ -44,6 +44,13 @@ void UScriptableActionRunner::Cancel()
 	}
 }
 
+void UScriptableActionRunner::Reset()
+{
+	// Stopped first: Reset only reverts tasks that have finished or stopped.
+	Cancel();
+	Action.Reset();
+}
+
 void UScriptableActionRunner::BeginDestroy()
 {
 	// Defensive: drop ourselves from the subsystem if we reach GC still registered. We deliberately do
