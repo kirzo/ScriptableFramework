@@ -111,7 +111,7 @@ public:
 
 	/**
 	 * Reverts the action's effects and cleans up memory.
-	 * Calls Reset on all tasks and unregisters them safely.
+	 * Stops it first if it is running, then calls Reset on all tasks and unregisters them safely.
 	 */
 	void Reset();
 

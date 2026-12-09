@@ -244,6 +244,12 @@ void FScriptableAction::Unregister()
 
 void FScriptableAction::Reset()
 {
+	// Stopped first: a task still running would go on, and Reset only reverts tasks that have finished or stopped
+	if (bIsRunning)
+	{
+		Finish(/*bForce=*/true);
+	}
+
 	// Reset logic state
 	bIsRunning = false;
 	CurrentTaskIndex = 0;
