@@ -22,6 +22,9 @@ enum class EScriptableActionMode : uint8
 
 	/** All tasks start at the same time. Finishes when all finish. */
 	Parallel,
+
+	/** All tasks start at the same time. Finishes when the first one finishes, stopping the rest: a task that holds something while another runs. */
+	Race,
 };
 
 /**

@@ -53,6 +53,7 @@ FText FScriptableActionCustomization::GetModeText() const
 		{
 			case EScriptableActionMode::Sequence: return LOCTEXT("ModeSequence", "Sequence");
 			case EScriptableActionMode::Parallel: return LOCTEXT("ModeParallel", "Parallel");
+			case EScriptableActionMode::Race: return LOCTEXT("ModeRace", "Race");
 		}
 	}
 	return FText::GetEmpty();
@@ -64,15 +65,19 @@ FSlateColor FScriptableActionCustomization::GetModeColor() const
 	if (ModeHandle.IsValid() && ModeHandle->GetValue(Value) == FPropertyAccess::Success)
 	{
 		const EScriptableActionMode Mode = (EScriptableActionMode)Value;
-		// Green for Sequence, Blue/Purple for Parallel
-		return Mode == EScriptableActionMode::Sequence ? FLinearColor(0.02f, 0.4f, 0.1f) : FLinearColor(0.1f, 0.2f, 0.4f);
+		switch (Mode)
+		{
+			case EScriptableActionMode::Sequence: return FLinearColor(0.02f, 0.4f, 0.1f);
+			case EScriptableActionMode::Parallel: return FLinearColor(0.1f, 0.2f, 0.4f);
+			case EScriptableActionMode::Race: return FLinearColor(0.3f, 0.1f, 0.5f);
+		}
 	}
 	return FSlateColor::UseForeground();
 }
 
 FText FScriptableActionCustomization::GetModeTooltip() const
 {
-	return LOCTEXT("ToggleModeTooltip", "Toggle between Sequence and Parallel execution.");
+	return LOCTEXT("ToggleModeTooltip", "Switch between Sequence, Parallel and Race (finishes with the first task to finish) execution.");
 }
 
 #undef LOCTEXT_NAMESPACE

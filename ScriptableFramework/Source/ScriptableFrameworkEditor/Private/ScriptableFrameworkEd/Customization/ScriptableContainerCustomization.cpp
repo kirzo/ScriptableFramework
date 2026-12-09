@@ -12,6 +12,7 @@
 #include "ScriptableObjectAsset.h"
 #include "ScriptableNodes/ScriptableNode.h"
 #include "UObject/UnrealType.h"
+#include "UObject/EnumProperty.h"
 
 #include "DetailLayoutBuilder.h"
 #include "DetailWidgetRow.h"
@@ -252,9 +253,19 @@ FReply FScriptableContainerCustomization::OnModeClicked()
 		uint8 Value;
 		if (ModeHandle->GetValue(Value) == FPropertyAccess::Success)
 		{
-			// Generic toggle: 0 -> 1, 1 -> 0
-			// Assumes enums have 2 values (AND/OR, Sequence/Parallel)
-			const uint8 NewValue = (Value == 0) ? 1 : 0;
+			// Steps through the mode enum's values, so a two-value one such as And/Or toggles
+			const FProperty* Property = ModeHandle->GetProperty();
+			const UEnum* Enum = nullptr;
+			if (const FEnumProperty* EnumProperty = CastField<FEnumProperty>(Property))
+			{
+				Enum = EnumProperty->GetEnum();
+			}
+			else if (const FByteProperty* ByteProperty = CastField<FByteProperty>(Property))
+			{
+				Enum = ByteProperty->Enum;
+			}
+			const int32 Count = Enum ? Enum->NumEnums() - (Enum->ContainsExistingMax() ? 1 : 0) : 2;
+			const uint8 NewValue = static_cast<uint8>((Value + 1) % FMath::Max(Count, 1));
 
 			FScopedTransaction Transaction(LOCTEXT("ToggleMode", "Toggle Mode"));
 			ModeHandle->SetValue(NewValue);

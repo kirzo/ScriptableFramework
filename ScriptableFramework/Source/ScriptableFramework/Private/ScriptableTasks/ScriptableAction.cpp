@@ -331,11 +331,17 @@ void FScriptableAction::Begin()
 	{
 		BeginSubTask(Tasks[CurrentTaskIndex]);
 	}
-	else if (Mode == EScriptableActionMode::Parallel)
+	else
 	{
 		for (UScriptableTask* Task : Tasks)
 		{
 			BeginSubTask(Task);
+
+			// A race a task won as it began starts no more
+			if (!bIsRunning)
+			{
+				break;
+			}
 		}
 	}
 
@@ -395,6 +401,13 @@ void FScriptableAction::OnSubTaskFinished(UScriptableTask* Task)
 	{
 		Task->OnTaskFinishNative.RemoveAll(this);
 		Task->OnTaskStoppedNative.RemoveAll(this);
+	}
+
+	// A disabled task never ran, so it wins no race
+	if (Mode == EScriptableActionMode::Race && Task && Task->IsEnabled())
+	{
+		Finish(true);
+		return;
 	}
 
 	// In Parallel mode CurrentTaskIndex acts as a counter

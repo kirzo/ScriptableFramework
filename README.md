@@ -101,10 +101,11 @@ Optional plugins are disabled by default; enable only the ones you need.
 - **Native &amp; Dynamic delegates** for `OnTaskBegin` / `OnTaskFinish`, both BP-assignable and C++-bindable.
 - **`IsStoppable()`** — tasks that own in-flight latent work (timers, sequence playback, sub-graphs) advertise a `Stop` pin so a graph can interrupt them cleanly; atomic tasks opt out.
 
-**`FScriptableAction`** is a container struct holding a list of tasks, an execution `Mode` (Sequence or Parallel), a shared **Context**, and mutable **Locals**. Actions are the entry point most users hit:
+**`FScriptableAction`** is a container struct holding a list of tasks, an execution `Mode` (Sequence, Parallel or Race), a shared **Context**, and mutable **Locals**. Actions are the entry point most users hit:
 
 - **`Sequence`** — tasks run one after another. The action finishes when the last one finishes.
 - **`Parallel`** — all tasks start simultaneously. The action finishes when every task has finished.
+- **`Race`** — all tasks start simultaneously. The action finishes when the first one finishes, stopping the rest: a task that holds something until stopped, such as a mode or a hidden layer, lasts exactly as long as the one beside it.
 - **`Run(Owner)`** registers all sub-tasks, injects the binding map, context and locals, and kicks off execution.
 - **`Run(MoveTemp(Action), Owner)`** — fire-and-forget static overload (see [Async &amp; Fire-and-Forget Execution](#async--fire-and-forget-execution)).
 - **`Reset()`** halts execution and propagates a hard reset to every task (great for revertible side effects).
@@ -374,7 +375,7 @@ Beyond the graph editor, `ScriptableFrameworkEditor` is a sizeable toolkit for t
   - Custom thumbnails, icons and category colors registered via `FScriptableFrameworkEditorStyle` (KzLib's `TKzEditorStyle_Base` CRTP).
 
 - **Property customizations** — every container, task, condition and group has its own `IPropertyTypeCustomization`:
-  - **`FScriptableContainerCustomization`** (base) — header with title, mode pill (`AND`/`OR`, `Sequence`/`Parallel`), Add button (with full type picker), Remove-all button, Context / Locals editor popups.
+  - **`FScriptableContainerCustomization`** (base) — header with title, mode pill (`AND`/`OR`, `Sequence`/`Parallel`/`Race`; a click steps to the next mode), Add button (with full type picker), Remove-all button, Context / Locals editor popups.
   - **`FScriptableObjectCustomization`** (base) — header with checkbox, dynamic title, type picker, Use-Selected/Browse/Edit buttons, options menu (Replace With, Copy, Paste, Duplicate, Remove, Clear).
   - **`FScriptableTaskCustomization`** — adds `Once` and `Loop` toggle pills with inline `LoopCount` editor.
   - **`FScriptableConditionCustomization`** — adds `NOT` toggle pill.
