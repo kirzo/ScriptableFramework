@@ -25,6 +25,7 @@ private:
 	FDelegateHandle BeginPIEHandle;
 	FDelegateHandle EndPIEHandle;
 	FDelegateHandle NodeActivatedHandle;
+	FDelegateHandle ExposedVariableCustomizationHandle;
 
 	void HandleLaunchBlocked(UScriptableGraph* Asset);
 	void HandleGraphPostLoaded(UScriptableGraph* Asset);

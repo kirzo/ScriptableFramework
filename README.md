@@ -158,6 +158,7 @@ This is where ScriptableFramework really shines. The bindings system lets any pr
 - **Source scopes**:
   - **Context** — read from the nearest scope's Context bag.
   - **Locals** — read from the nearest scope's mutable Locals bag.
+  - **Exposed** — read from the actor holding the task (a task on a component reads that component's actor): the variables and components its Blueprint marks **Expose to Scriptable**, or C++ properties with `meta = (ScriptableExposed)`. The checkbox sits in the variable details; components get it when selected under My Blueprint → Components. A task can then read a per-instance variable set on the placed actor, or bind another of the actor's components and anything on it. Actions inside assets have no Exposed scope.
   - **Sibling** — read a previous task / condition / node's output, resolved via the `BindingSourceMap` by persistent GUID.
   - **Cross-node Outputs** — in a graph, any other node's exposed Output property.
 - **Type coercion** at resolve time: identical types use a fast `CopyCompleteValue`; the system also handles `UObject` ↔ `TObjectPtr`, child-class to parent-class casts, `Object → Bool` (validity check), `Numeric ↔ Numeric`, `Bool ↔ Numeric`, and `Byte ↔ Enum`.

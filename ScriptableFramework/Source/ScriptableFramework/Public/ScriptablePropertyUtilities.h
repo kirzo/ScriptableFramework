@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 
 struct FKzNamedVariant;
+class AActor;
 
 class SCRIPTABLEFRAMEWORK_API FScriptablePropertyUtilities
 {
@@ -21,6 +22,12 @@ public:
 	 * Pair it with ArePropertiesCompatible; incompatible pairs are silently skipped.
 	 */
 	static void CopyPropertyValue(const FProperty* SourceProp, const void* SourceAddr, const FProperty* TargetProp, void* TargetAddr);
+
+	/**
+	 * The actor the Exposed bindings of Object read from: the first actor among its outers, so the one holding it or
+	 * holding its component. Not the Owner it runs with, which can be someone else, as when a component evaluates its conditions for another actor.
+	 */
+	static AActor* GetExposedActor(const UObject* Object);
 
 #if WITH_EDITOR
 	/**

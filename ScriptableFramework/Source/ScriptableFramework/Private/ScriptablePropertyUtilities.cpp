@@ -12,6 +12,13 @@
 #include "UObject/EnumProperty.h"
 #include "StructUtils/PropertyBag.h"
 #include "Bindings/ScriptableConversionRegistry.h"
+#include "GameFramework/Actor.h"
+
+#if WITH_EDITOR
+#include "Engine/BlueprintGeneratedClass.h"
+#include "Engine/SimpleConstructionScript.h"
+#include "Engine/SCS_Node.h"
+#endif
 
 bool FScriptablePropertyUtilities::ArePropertiesCompatible(const FProperty* SourceProp, const FProperty* TargetProp)
 {
@@ -211,6 +218,15 @@ void FScriptablePropertyUtilities::CopyPropertyValue(const FProperty* SourceProp
 	FScriptableConversionRegistry::Get().Convert(SourceProp, SourceAddr, TargetProp, TargetAddr);
 }
 
+AActor* FScriptablePropertyUtilities::GetExposedActor(const UObject* Object)
+{
+	for (UObject* Outer = Object ? Object->GetOuter() : nullptr; Outer; Outer = Outer->GetOuter())
+	{
+		if (AActor* Actor = Cast<AActor>(Outer)) return Actor;
+	}
+	return nullptr;
+}
+
 #if WITH_EDITOR
 namespace
 {
@@ -300,6 +316,28 @@ namespace
 		}
 
 		return INDEX_NONE;
+	}
+
+	/** The class of the actor holding Object: a placed actor or a CDO, or the Blueprint class that owns a component template. */
+	const UClass* FindExposedActorClass(const UObject* Object)
+	{
+		for (const UObject* Outer = Object ? Object->GetOuter() : nullptr; Outer; Outer = Outer->GetOuter())
+		{
+			if (Outer->IsA<AActor>()) return Outer->GetClass();
+			if (const UClass* Class = Cast<UClass>(Outer)) return Class->IsChildOf<AActor>() ? Class : nullptr;
+		}
+		return nullptr;
+	}
+
+	bool IsPropertyExposed(const FProperty* Property)
+	{
+		static const FName ExposedKey(TEXT("ScriptableExposed"));
+		if (Property->HasMetaData(ExposedKey)) return true;
+
+		// A Blueprint component keeps its metadata on its construction script node, never on the property
+		const UBlueprintGeneratedClass* Class = Cast<UBlueprintGeneratedClass>(Property->GetOwnerClass());
+		const USCS_Node* Node = Class && Class->SimpleConstructionScript ? Class->SimpleConstructionScript->FindSCSNode(Property->GetFName()) : nullptr;
+		return Node && Node->FindMetaDataEntryIndexForKey(ExposedKey) != INDEX_NONE;
 	}
 }
 
@@ -615,6 +653,33 @@ void FScriptablePropertyUtilities::GatherAccessibleStructs(const UScriptableObje
 		// Move up to the next parent in the hierarchy
 		CurrentNode = CurrentNode->GetOuter();
 		if (CurrentNode && CurrentNode->IsA<UPackage>()) break;
+	}
+
+	// -------------------------------------------------------------------------------
+	// 1.5 Exposed: the holding actor's exposed properties, mirrored in a bag so nothing else of the actor
+	// is listed. Paths are by name, so at runtime they resolve against the actor itself.
+	// -------------------------------------------------------------------------------
+	if (const UClass* ActorClass = FindExposedActorClass(TargetObject))
+	{
+		TArray<FPropertyBagPropertyDesc> ExposedProps;
+		for (TFieldIterator<FProperty> It(ActorClass); It; ++It)
+		{
+			if (!IsPropertyExposed(*It)) continue;
+
+			FPropertyBagPropertyDesc Prop(It->GetFName(), *It);
+			if (Prop.ValueType != EPropertyBagPropertyType::None)
+			{
+				ExposedProps.Add(MoveTemp(Prop));
+			}
+		}
+
+		if (!ExposedProps.IsEmpty())
+		{
+			FPropertyBindingBindableStructDescriptor& ExposedDesc = OutStructDescs.AddDefaulted_GetRef();
+			ExposedDesc.Name = FName(TEXT("Exposed"));
+			ExposedDesc.Struct = UPropertyBag::GetOrCreateFromDescs(ExposedProps);
+			ExposedDesc.ID = ScriptableBindingSources::ExposedStructID;
+		}
 	}
 
 	// -------------------------------------------------------------------------------

@@ -29,9 +29,12 @@ struct SCRIPTABLEFRAMEWORK_API FScriptableRuntimeData
 
 namespace ScriptableBindingSources
 {
-	/** Hardcoded StructID for the Locals bindable source. */
+	/** Hardcoded StructID for the Context bindable source. */
 	constexpr FGuid ContextStructID(0, 0, 0, 0);
 
 	/** Hardcoded StructID for the Locals bindable source. */
 	constexpr FGuid LocalsStructID(0, 0, 0, 1);
+
+	/** Hardcoded StructID for the Exposed bindable source: the exposed properties of the actor holding the object. */
+	constexpr FGuid ExposedStructID(0, 0, 0, 2);
 }

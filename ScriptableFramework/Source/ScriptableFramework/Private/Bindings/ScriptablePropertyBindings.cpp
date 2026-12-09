@@ -7,6 +7,7 @@
 #include "ScriptableRuntimeData.h"
 #include "StructUtils/PropertyBag.h"
 #include "UObject/StructOnScope.h"
+#include "GameFramework/Actor.h"
 
 // ------------------------------------------------------------------------------------------------
 // Helper to resolve paths manually, bypassing Unreal's native black-box function.
@@ -334,6 +335,13 @@ void FScriptablePropertyBindings::ResolveBindings(UScriptableObject* TargetObjec
 		LocalsView = FPropertyBindingDataView(Locals->GetPropertyBagStruct(), Locals->GetMutableValue().GetMemory());
 	}
 
+	// Exposed view: the actor holding the object, the same one the editor lists
+	FPropertyBindingDataView ExposedView;
+	if (AActor* ExposedActor = FScriptablePropertyUtilities::GetExposedActor(TargetObject))
+	{
+		ExposedView = FPropertyBindingDataView(ExposedActor);
+	}
+
 	// The Target View is always the object requesting the resolution
 	FPropertyBindingDataView TargetView(TargetObject);
 
@@ -350,6 +358,10 @@ void FScriptablePropertyBindings::ResolveBindings(UScriptableObject* TargetObjec
 		{
 			// CASE B: Locals Binding
 			SourceView = LocalsView;
+		}
+		else if (Binding.SourceID == ScriptableBindingSources::ExposedStructID)
+		{
+			SourceView = ExposedView;
 		}
 		else
 		{

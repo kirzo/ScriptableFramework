@@ -35,6 +35,9 @@
 #include "ScriptableNodes/ScriptableNode_Finish.h"
 #include "ScriptableFrameworkEd/Customization/ScriptableNodeFinishCustomization.h"
 
+#include "ScriptableFrameworkEd/Customization/ScriptableExposedVariableCustomization.h"
+#include "BlueprintEditorModule.h"
+
 #include "ScriptableNodes/ScriptableNode.h"
 #include "ScriptableNodes/ScriptableGraph.h"
 #include "ScriptableFrameworkEd/Graph/Editor/ScriptableGraphEditor.h"
@@ -99,6 +102,9 @@ void FScriptableFrameworkEditorModule::OnStartupModule()
 	RegisterPropertyLayout<UScriptableTask_CallFunction, FScriptableTaskCallFunctionCustomization>();
 	RegisterClassLayout<UScriptableNode_Finish, FScriptableNodeFinishCustomization>();
 
+	FBlueprintEditorModule& BlueprintEditorModule = FModuleManager::LoadModuleChecked<FBlueprintEditorModule>("Kismet");
+	ExposedVariableCustomizationHandle = BlueprintEditorModule.RegisterVariableCustomization(FProperty::StaticClass(), FOnGetVariableCustomizationInstance::CreateStatic(&FScriptableExposedVariableCustomization::MakeInstance));
+
 	RegisterPinFactory<FScriptableGraphPinFactory>();
 	RegisterNodeFactory<FScriptableGraphNodeFactory>();
 
@@ -133,6 +139,11 @@ void FScriptableFrameworkEditorModule::OnShutdownModule()
 		FModuleManager::GetModuleChecked<FAssetToolsModule>("AssetTools").Get().UnregisterAssetTypeActions(GraphAssetTypeActions.ToSharedRef());
 	}
 	GraphAssetTypeActions.Reset();
+
+	if (FBlueprintEditorModule* BlueprintEditorModule = FModuleManager::GetModulePtr<FBlueprintEditorModule>("Kismet"))
+	{
+		BlueprintEditorModule->UnregisterVariableCustomization(FProperty::StaticClass(), ExposedVariableCustomizationHandle);
+	}
 
 	FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TEXT("ScriptableRunners"));
 	UScriptableNode::OnNodeActivatedEditor.Remove(NodeActivatedHandle);
