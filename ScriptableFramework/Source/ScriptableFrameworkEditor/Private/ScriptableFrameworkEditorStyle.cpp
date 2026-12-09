@@ -39,6 +39,7 @@ FScriptableFrameworkEditorStyle::FScriptableFrameworkEditorStyle()
 		{ TEXT("ScriptableTask_CallFunction"), TEXT("ScriptableTask_CallFunction") },
 		{ TEXT("ScriptableTask_LogMessage"), TEXT("ScriptableTask_LogMessage") },
 		{ TEXT("ScriptableTask_Wait"), TEXT("ScriptableTask_Wait") },
+		{ TEXT("ScriptableTask_Branch"), TEXT("ScriptableTask_Branch") },
 		{ TEXT("ScriptableTask_SetLocal"), TEXT("ScriptableTask_SetLocal") },
 		{ TEXT("ScriptableTask_NestedAction"), TEXT("ScriptableActionAsset") },
 		{ TEXT("ScriptableTask_RunAsset"), TEXT("ScriptableActionAsset") },
@@ -49,6 +50,7 @@ FScriptableFrameworkEditorStyle::FScriptableFrameworkEditorStyle()
 		{ TEXT("ScriptableCondition_Distance"), TEXT("ScriptableCondition_Distance") },
 		{ TEXT("ScriptableCondition_IsValid"), TEXT("ScriptableCondition_IsValid") },
 		{ TEXT("ScriptableCondition_Probability"), TEXT("ScriptableCondition_Probability") },
+		{ TEXT("ScriptableCondition_WorldStarting"), TEXT("ScriptableCondition_WorldStarting") },
 		{ TEXT("ScriptableCondition_NestedRequirement"), TEXT("ScriptableRequirementAsset") },
 		{ TEXT("ScriptableCondition_Asset"), TEXT("ScriptableRequirementAsset") },
 	};
