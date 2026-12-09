@@ -35,6 +35,7 @@ struct SCRIPTABLEFRAMEWORK_API FScriptableAction : public FScriptableContainer
 
 	friend class UScriptableTask_RunAsset;
 	friend class UScriptableTask_NestedAction;
+	friend class UScriptableTask_Branch;
 	friend class UScriptableActionRunner;
 
 public:
@@ -136,4 +137,13 @@ private:
 
 	void BeginSubTask(UScriptableTask* Task);
 	void OnSubTaskFinished(UScriptableTask* Task);
+
+	/**
+	 * Makes this a runtime copy of Source that runs inside Host: Source's tasks cloned under Host, Host's context
+	 * and, unless Source declares its own, Host's locals. Registers it with Host's owner.
+	 */
+	void InitNested(const FScriptableAction& Source, UScriptableTask& Host);
+
+	/** Finishes a copy made by InitNested, unregisters it and drops its tasks. */
+	void ReleaseNested();
 };

@@ -68,58 +68,14 @@ void UScriptableTask_NestedAction::InstantiateRuntimeAction()
 {
 	TeardownRuntimeAction();
 
-	// Shallow-copy the source struct, then deep-copy each Task under `this` so loop iterations get
-	// isolated state and we don't mutate the editor template.
-	RuntimeAction = Action;
-
-	// Inherit the parent scope's context by copying its bag into our local one. This is what makes
-	// the inner tasks resolve context bindings — RuntimeAction.Register passes the actor as Owner,
-	// and AddBindingSource's UScriptableObject-cast fallback would fail on the actor, leaving inner
-	// ContextRefs null. Mirrors UScriptableCondition_Asset.
-	if (const FInstancedPropertyBag* ParentContext = GetContext())
-	{
-		RuntimeAction.Context = *ParentContext;
-	}
-	else
-	{
-		RuntimeAction.ResetContext();
-	}
-
-	// Inherit the parent scope's Locals when this nested unit doesn't declare its own. Cannot copy
-	// because SetLocal writes have to propagate back to the parent's bag; instead point GetLocals at
-	// the external bag. When the nested unit DOES declare its own LocalsDefinitions it stays isolated.
-	if (RuntimeAction.LocalsDefinitions.Num() == 0)
-	{
-		RuntimeAction.SetInheritedLocals(GetMutableLocals());
-	}
-
-	for (int32 i = 0; i < RuntimeAction.Tasks.Num(); ++i)
-	{
-		UScriptableTask* TemplateTask = RuntimeAction.Tasks[i];
-		if (TemplateTask)
-		{
-			UScriptableTask* NewTaskInstance = DuplicateObject<UScriptableTask>(TemplateTask, this);
-			RuntimeAction.Tasks[i] = NewTaskInstance;
-		}
-	}
-
-	RuntimeAction.Register(GetOwner());
-
+	RuntimeAction.InitNested(Action, *this);
 	RuntimeAction.OnActionFinish.AddUObject(this, &UScriptableTask_NestedAction::HandleActionFinished);
 }
 
 void UScriptableTask_NestedAction::TeardownRuntimeAction()
 {
 	RuntimeAction.OnActionFinish.RemoveAll(this);
-
-	if (RuntimeAction.IsRunning())
-	{
-		RuntimeAction.Finish();
-	}
-	RuntimeAction.Unregister();
-
-	// Drop references to the duplicated instances so the next Instantiate doesn't keep stale entries.
-	RuntimeAction.Tasks.Empty();
+	RuntimeAction.ReleaseNested();
 }
 
 void UScriptableTask_NestedAction::HandleActionFinished()

@@ -45,6 +45,56 @@ FScriptableAction FScriptableAction::Clone(UObject* NewOuter) const
 	return ClonedAction;
 }
 
+void FScriptableAction::InitNested(const FScriptableAction& Source, UScriptableTask& Host)
+{
+	// Shallow-copy the source struct, then deep-copy each Task under Host so loop iterations get
+	// isolated state and we don't mutate the editor template.
+	*this = Source;
+
+	// Inherit the parent scope's context by copying its bag into our local one. This is what makes
+	// the inner tasks resolve context bindings — Register passes the actor as Owner, and
+	// AddBindingSource's UScriptableObject-cast fallback would fail on the actor, leaving inner
+	// ContextRefs null. Mirrors UScriptableCondition_Asset.
+	if (const FInstancedPropertyBag* ParentContext = Host.GetContext())
+	{
+		Context = *ParentContext;
+	}
+	else
+	{
+		ResetContext();
+	}
+
+	// Inherit the parent scope's Locals when this nested unit doesn't declare its own. Cannot copy
+	// because SetLocal writes have to propagate back to the parent's bag; instead point GetLocals at
+	// the external bag. When the nested unit DOES declare its own LocalsDefinitions it stays isolated.
+	if (LocalsDefinitions.Num() == 0)
+	{
+		SetInheritedLocals(Host.GetMutableLocals());
+	}
+
+	for (int32 i = 0; i < Tasks.Num(); ++i)
+	{
+		if (UScriptableTask* TemplateTask = Tasks[i])
+		{
+			Tasks[i] = DuplicateObject<UScriptableTask>(TemplateTask, &Host);
+		}
+	}
+
+	Register(Host.GetOwner());
+}
+
+void FScriptableAction::ReleaseNested()
+{
+	if (IsRunning())
+	{
+		Finish();
+	}
+	Unregister();
+
+	// Drop references to the duplicated instances so the next InitNested doesn't keep stale entries.
+	Tasks.Empty();
+}
+
 void FScriptableAction::Run(UObject* InOwner)
 {
 	if (!InOwner) return;

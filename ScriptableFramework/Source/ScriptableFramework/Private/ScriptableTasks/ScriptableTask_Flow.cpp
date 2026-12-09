@@ -86,4 +86,83 @@ FText UScriptableTask_Wait::GetDisplayTitle() const
 }
 #endif
 
+// ------------------------------------------------------------------------------------------------
+// Branch
+// ------------------------------------------------------------------------------------------------
+
+void UScriptableTask_Branch::OnRegister()
+{
+	Super::OnRegister();
+
+	// Same scope hand-off as Nested Requirement
+	Requirement.SetInheritedContext(GetContext());
+	if (Requirement.LocalsDefinitions.Num() == 0)
+	{
+		Requirement.SetInheritedLocals(GetMutableLocals());
+	}
+	Requirement.Register(GetOwner());
+}
+
+void UScriptableTask_Branch::OnUnregister()
+{
+	Super::OnUnregister();
+
+	Requirement.Unregister();
+	RuntimeAction.OnActionFinish.RemoveAll(this);
+	RuntimeAction.ReleaseNested();
+}
+
+void UScriptableTask_Branch::ResetTask()
+{
+	RuntimeAction.OnActionFinish.RemoveAll(this);
+	RuntimeAction.Reset();
+	RuntimeAction.Tasks.Empty();
+}
+
+void UScriptableTask_Branch::BeginTask()
+{
+	RuntimeAction.OnActionFinish.RemoveAll(this);
+	RuntimeAction.ReleaseNested();
+	RuntimeAction.InitNested(Requirement.Evaluate() ? TrueAction : FalseAction, *this);
+
+	if (RuntimeAction.Tasks.IsEmpty())
+	{
+		Finish();
+		return;
+	}
+
+	RuntimeAction.OnActionFinish.AddUObject(this, &UScriptableTask_Branch::HandleActionFinished);
+	RuntimeAction.Begin();
+}
+
+void UScriptableTask_Branch::FinishTask()
+{
+	RuntimeAction.OnActionFinish.RemoveAll(this);
+	if (RuntimeAction.IsRunning())
+	{
+		RuntimeAction.Finish();
+	}
+}
+
+void UScriptableTask_Branch::StopTask()
+{
+	RuntimeAction.OnActionFinish.RemoveAll(this);
+	if (RuntimeAction.IsRunning())
+	{
+		RuntimeAction.Finish(/*bForce=*/true);
+	}
+}
+
+void UScriptableTask_Branch::HandleActionFinished()
+{
+	Finish();
+}
+
+#if WITH_EDITOR
+FText UScriptableTask_Branch::GetDisplayTitle() const
+{
+	return INVTEXT("Branch");
+}
+#endif
+
 #undef LOCTEXT_NAMESPACE

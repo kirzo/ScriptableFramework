@@ -294,6 +294,12 @@ EVisibility FScriptableContainerCustomization::GetContextButtonVisibility() cons
 
 	for (UObject* OuterObj : OuterObjects)
 	{
+		// A container held by a task or condition (Branch, Nested Action...) inherits the parent scope
+		if (OuterObj && OuterObj->IsA<UScriptableObject>())
+		{
+			return EVisibility::Collapsed;
+		}
+
 		bool bIsInsideAssetOrTemplate = false;
 		bool bIsInsideGraphNode = false;
 		UObject* CurrentOuter = OuterObj;

@@ -144,7 +144,7 @@ Every container (`FScriptableAction`, `FScriptableRequirement`), asset and graph
 
 - **`LocalsDefinitions`** — a `TArray<FKzNamedVariant>` (name + type + default value). Seeded into a runtime `Locals` bag when the scope registers.
 - Written at runtime by **`Set Local`** and **`Call Function`** tasks, and read anywhere via the bindings **Locals** scope.
-- **Write-through inheritance**: nested wrappers (Nested Action / Nested Requirement / Sub-Graph) share the parent scope's Locals so inner tasks read and write the same variables without redeclaring them.
+- **Write-through inheritance**: nested wrappers (Nested Action / Branch / Nested Requirement / Sub-Graph) share the parent scope's Locals so inner tasks read and write the same variables without redeclaring them.
 
 ### Property Bindings
 
@@ -305,6 +305,7 @@ The core module ships a useful starter set:
 - **`UScriptableTask_CallFunction`** — calls any `BlueprintCallable` function on a target object via reflection (the side-effecting complement to pure-function binding sources). Its `Parameters` bag mirrors the function signature — set constants inline or bind members — and the return value can be written into a Local for downstream nodes to read.
 - **`UScriptableTask_RunGraph`** — runs a `UScriptableGraph` asset as a sub-execution.
 - **`UScriptableTask_NestedAction`** — runs an inline `FScriptableAction` as a single looping/do-once unit.
+- **`UScriptableTask_Branch`** — evaluates its `Requirement` when it begins, runs `True Action` or `False Action` and finishes when that one does (at once if it is empty). Stop and Reset reach the running branch.
 
 Built-in tasks expose dynamic display titles so bound parameters show up directly in the editor list (`Wait "Duration" s`, `Log: "MyMessage"`, `Set "Health"`, …).
 
@@ -318,6 +319,7 @@ A complete logic toolkit out of the box:
 - **`UScriptableCondition_Distance`** — squared-distance check between two actors with the same set of comparison operators.
 - **`UScriptableCondition_Probability`** — `0..1` chance, useful for non-deterministic gameplay (`30% Chance`).
 - **`UScriptableCondition_IsValid`** — null/garbage-collection check on any UObject reference.
+- **`UScriptableCondition_WorldStarting`** — true while the world dispatches BeginPlay to the actors of the map being loaded (`UWorld::GetBegunPlay` still false). Lets an action skip what only makes sense once the game is running, like a fade.
 - **`UScriptableCondition_NestedRequirement`** — nested requirement with its own mode and negation, inheriting the parent context. Renders inline like a fold-out group in the editor.
 
 ### StateTree Integration

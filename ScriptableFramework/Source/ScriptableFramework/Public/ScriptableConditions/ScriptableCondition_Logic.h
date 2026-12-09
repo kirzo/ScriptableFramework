@@ -103,3 +103,13 @@ public:
 protected:
 	virtual bool Evaluate_Implementation() const override;
 };
+
+/** True while the world dispatches BeginPlay to the actors of the map being loaded. */
+UCLASS(DisplayName = "World Starting", meta = (ConditionCategory = "System|World"))
+class SCRIPTABLEFRAMEWORK_API UScriptableCondition_WorldStarting : public UScriptableCondition
+{
+	GENERATED_BODY()
+
+protected:
+	virtual bool Evaluate_Implementation() const override;
+};

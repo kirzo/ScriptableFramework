@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 #include "ScriptableTasks/ScriptableTask.h"
+#include "ScriptableTasks/ScriptableAction.h"
+#include "ScriptableConditions/ScriptableRequirement.h"
 #include "Engine/TimerHandle.h"
 #include "ScriptableTask_Flow.generated.h"
 
@@ -42,4 +44,48 @@ public:
 
 private:
 	FTimerHandle TimerHandle;
+};
+
+/**
+ * Runs True Action or False Action depending on Requirement, evaluated when the task begins, and finishes
+ * when that action does (at once if it is empty). Both actions and the requirement inherit the parent scope.
+ */
+UCLASS(DisplayName = "Branch", meta = (TaskCategory = "System|Flow"))
+class SCRIPTABLEFRAMEWORK_API UScriptableTask_Branch : public UScriptableTask
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditAnywhere, Category = "Branch", meta = (NoBinding))
+	FScriptableRequirement Requirement;
+
+	UPROPERTY(EditAnywhere, Category = "Branch", meta = (NoBinding))
+	FScriptableAction TrueAction;
+
+	UPROPERTY(EditAnywhere, Category = "Branch", meta = (NoBinding))
+	FScriptableAction FalseAction;
+
+	//~ UScriptableObject interface
+	virtual void OnRegister() override;
+	virtual void OnUnregister() override;
+	//~ End of UScriptableObject interface
+
+protected:
+	//~ UScriptableTask interface
+	virtual void ResetTask() override;
+	virtual void BeginTask() override;
+	virtual void FinishTask() override;
+	virtual void StopTask() override;
+	//~ End of UScriptableTask interface
+
+#if WITH_EDITOR
+	virtual FText GetDisplayTitle() const override;
+#endif
+
+	/** Runtime copy of the chosen action, kept after it finishes so Reset can revert its tasks. */
+	UPROPERTY(Transient)
+	FScriptableAction RuntimeAction;
+
+private:
+	void HandleActionFinished();
 };

@@ -1,6 +1,7 @@
 // Copyright 2026 kirzo
 
 #include "ScriptableConditions/ScriptableCondition_Logic.h"
+#include "Engine/World.h"
 
 // ------------------------------------------------------------------------------------------------
 // Compare Booleans
@@ -124,4 +125,11 @@ FText UScriptableCondition_IsValid::GetDisplayTitle() const
 bool UScriptableCondition_IsValid::Evaluate_Implementation() const
 {
 	return IsValid(TargetObject);
+}
+
+bool UScriptableCondition_WorldStarting::Evaluate_Implementation() const
+{
+	// The world flags BeginPlay as begun only after every actor of the map has received it
+	const UWorld* World = GetWorld();
+	return World && !World->GetBegunPlay();
 }
