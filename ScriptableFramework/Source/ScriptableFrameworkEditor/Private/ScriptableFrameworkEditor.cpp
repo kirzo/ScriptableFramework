@@ -35,8 +35,8 @@
 #include "ScriptableNodes/ScriptableNode_Finish.h"
 #include "ScriptableFrameworkEd/Customization/ScriptableNodeFinishCustomization.h"
 
-#include "ScriptableFrameworkEd/Customization/ScriptableExposedVariableCustomization.h"
-#include "BlueprintEditorModule.h"
+#include "MetaData/KzMetaDataKey.h"
+#include "GameFramework/Actor.h"
 
 #include "ScriptableNodes/ScriptableNode.h"
 #include "ScriptableNodes/ScriptableGraph.h"
@@ -102,8 +102,15 @@ void FScriptableFrameworkEditorModule::OnStartupModule()
 	RegisterPropertyLayout<UScriptableTask_CallFunction, FScriptableTaskCallFunctionCustomization>();
 	RegisterClassLayout<UScriptableNode_Finish, FScriptableNodeFinishCustomization>();
 
-	FBlueprintEditorModule& BlueprintEditorModule = FModuleManager::LoadModuleChecked<FBlueprintEditorModule>("Kismet");
-	ExposedVariableCustomizationHandle = BlueprintEditorModule.RegisterVariableCustomization(FProperty::StaticClass(), FOnGetVariableCustomizationInstance::CreateStatic(&FScriptableExposedVariableCustomization::MakeInstance));
+	// Exposed properties are read from the actor holding the task, so only actor Blueprints offer it
+	FKzMetaDataKey ExposedKey;
+	ExposedKey.Key = TEXT("ScriptableExposed");
+	ExposedKey.DisplayName = LOCTEXT("ExposeToScriptable", "Expose to Scriptable");
+	ExposedKey.Description = TEXT("Should the tasks and conditions of this actor be able to bind this, under Exposed?");
+	ExposedKey.bVariableSection = true;
+	ExposedKey.Usage = int32(EKzMetaDataUsage::Variables | EKzMetaDataUsage::Components);
+	ExposedKey.ParentClasses.Add(AActor::StaticClass());
+	KzMetaData::RegisterKey(TEXT("ScriptableFramework"), ExposedKey);
 
 	RegisterPinFactory<FScriptableGraphPinFactory>();
 	RegisterNodeFactory<FScriptableGraphNodeFactory>();
@@ -140,10 +147,7 @@ void FScriptableFrameworkEditorModule::OnShutdownModule()
 	}
 	GraphAssetTypeActions.Reset();
 
-	if (FBlueprintEditorModule* BlueprintEditorModule = FModuleManager::GetModulePtr<FBlueprintEditorModule>("Kismet"))
-	{
-		BlueprintEditorModule->UnregisterVariableCustomization(FProperty::StaticClass(), ExposedVariableCustomizationHandle);
-	}
+	KzMetaData::UnregisterKeys(TEXT("ScriptableFramework"));
 
 	FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TEXT("ScriptableRunners"));
 	UScriptableNode::OnNodeActivatedEditor.Remove(NodeActivatedHandle);
