@@ -105,7 +105,7 @@ void FScriptableBindingsValidation::ValidateBindings(const UObject* Root, TArray
 	}
 
 	TArray<UObject*> NestedObjects;
-	GetObjectsWithOuter(TargetObject, NestedObjects, /*bIncludeNestedObjects*/ true);
+	GetObjectsWithOuter(TargetObject, NestedObjects, EGetObjectsFlags::IncludeNestedObjects);
 
 	for (UObject* RawObj : NestedObjects)
 	{

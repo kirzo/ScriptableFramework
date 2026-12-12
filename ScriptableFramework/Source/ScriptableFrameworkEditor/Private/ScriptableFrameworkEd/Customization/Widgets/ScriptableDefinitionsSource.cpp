@@ -290,7 +290,7 @@ void FScriptableContainerDefinitionsSource::EndChange(ETab Tab)
 		if (UObject* Object = Owner.Get())
 		{
 			TArray<UObject*> NestedObjects;
-			GetObjectsWithOuter(Object, NestedObjects, /*bIncludeNestedObjects=*/true);
+			GetObjectsWithOuter(Object, NestedObjects, EGetObjectsFlags::IncludeNestedObjects);
 			for (UObject* Nested : NestedObjects)
 			{
 				if (UScriptableObject* Scriptable = Cast<UScriptableObject>(Nested))
