@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Unreal%20Engine-5.x-blue?logo=unrealengine" alt="Unreal Engine 5.x" />
+  <img src="https://img.shields.io/badge/Unreal%20Engine-5.9-blue?logo=unrealengine" alt="Unreal Engine 5.9" />
   <img src="https://img.shields.io/badge/language-C%2B%2B20-00599C?logo=c%2B%2B" alt="C++20" />
   <img src="https://img.shields.io/badge/Blueprint-ready-orange" alt="Blueprint ready" />
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT License" />
@@ -42,6 +42,7 @@
   - [Gameplay Ability System Integration](#gameplay-ability-system-integration)
   - [Level Sequence Integration](#level-sequence-integration)
   - [UMG / Widget Integration](#umg--widget-integration)
+  - [Limbic Integration](#limbic-integration)
   - [Editor Tooling](#editor-tooling)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -77,6 +78,7 @@ ScriptableFramework ships as a **family of independent Unreal plugins** so you c
 | **`ScriptableFrameworkGAS`** | `ScriptableFrameworkGAS` (Runtime) | 🔲 | Gameplay Ability System — granting abilities, sending events, tag management. |
 | **`ScriptableFrameworkSequencer`** | `ScriptableFrameworkSequencer` (Runtime) | 🔲 | Level Sequence — play sequences, wait for finish, set playback position. |
 | **`ScriptableFrameworkUI`** | `ScriptableFrameworkUI` (Runtime) | 🔲 | UMG — create / remove widget tasks. |
+| **`ScriptableFrameworkLimbic`** | `ScriptableFrameworkLimbic` (Runtime) | 🔲 | [Limbic](https://github.com/kirzo/Limbic) — make a target, set and stop puppeteers in the slots of a character's Limbic nodes. Requires the Limbic plugin. |
 
 Inside the core plugin:
 
@@ -366,6 +368,15 @@ Combined with the rest of the framework, you can sequence cinematics with gamepl
 
 Together they make show/hide HUD flows a two-node graph: *Create Widget → (gameplay) → Remove Widget*, the second bound to the first's output.
 
+### Limbic Integration
+
+`ScriptableFrameworkLimbic` drives the slots of [Limbic](https://github.com/kirzo/Limbic) procedural animation from tasks:
+
+- **`UScriptableTask_SetLimbicSlot`** — plays a `ULimbicPuppeteer` in a Limbic slot (a `Limbic.Slot` tag) of the target actor's meshes, with a blend time, until something replaces or stops it. Its parameters mirror the puppeteer's exposed parameters, and it outputs a handle to the play.
+- **`UScriptableTask_SetLimbicSlotByQuery`** — the same, with the puppeteer picked by a database query: the source actor's database answers first (such as a carried table's own hold pose), and the target's overrides it only with a more specific row.
+- **`UScriptableTask_MakeLimbicTarget`** — builds an `FLimbicTarget` for a Set Limbic Slot to bind to: a component or socket followed as it moves, or a fixed transform.
+- **`UScriptableTask_StopLimbicSlot`** / **`UScriptableTask_StopLimbicSlotByHandle`** — blend out whatever plays in a slot, or only the play a Set Limbic Slot started, if it still plays.
+
 ### Editor Tooling
 
 Beyond the graph editor, `ScriptableFrameworkEditor` is a sizeable toolkit for the list-based (Action / Requirement) workflows:
@@ -403,7 +414,7 @@ Beyond the graph editor, `ScriptableFrameworkEditor` is a sizeable toolkit for t
 
 ## Requirements
 
-- **Unreal Engine 5.x** with C++20 enabled.
+- **Unreal Engine 5.9** with C++20 enabled. The `5.7` branch keeps the version for 5.7.
 - A C++-enabled project (the plugin contains C++ source modules).
 - **[KzLib](https://github.com/kirzo/KzLib)** plugin installed in the same project.
 - A toolchain capable of compiling UE plugins:
@@ -529,6 +540,9 @@ ScriptableFramework/                        # Repo root
 ├── ScriptableFrameworkUI/                  # UMG integration plugin
 │   └── Source/ScriptableFrameworkUI/Tasks/ # CreateWidget, RemoveWidget
 │
+├── ScriptableFrameworkLimbic/              # Limbic integration plugin
+│   └── Source/ScriptableFrameworkLimbic/Tasks/  # SetLimbicSlot (+ ByQuery), StopLimbicSlot (+ ByHandle), MakeLimbicTarget
+│
 ├── LICENSE                                 # MIT
 └── README.md
 ```
@@ -651,7 +665,7 @@ Here the tasks "Set Level Sequence Playback Position" and "Play Level Sequence" 
 ## Related Projects
 
 - **[KzLib](https://github.com/kirzo/KzLib)** — the foundation utility library used by ScriptableFramework (math, geometry, spatial, ECS, editor toolkit). **Required dependency**.
-- **[Axon Physics](https://kirzo.dev/axon-physics/)** — custom simulation/physics layer also built on KzLib.
+- **[Limbic](https://github.com/kirzo/Limbic)** — procedural IK animation, whose slots `ScriptableFrameworkLimbic` drives.
 
 ---
 
