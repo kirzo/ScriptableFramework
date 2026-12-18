@@ -337,9 +337,13 @@ void FScriptablePropertyBindings::ResolveBindings(UScriptableObject* TargetObjec
 
 	// Exposed view: the actor holding the object, the same one the editor lists
 	FPropertyBindingDataView ExposedView;
+	FScriptableExposedSelf ExposedSelf;
+	FPropertyBindingDataView ExposedSelfView;
 	if (AActor* ExposedActor = FScriptablePropertyUtilities::GetExposedActor(TargetObject))
 	{
 		ExposedView = FPropertyBindingDataView(ExposedActor);
+		ExposedSelf.Self = ExposedActor;
+		ExposedSelfView = FPropertyBindingDataView(FScriptableExposedSelf::StaticStruct(), &ExposedSelf);
 	}
 
 	// The Target View is always the object requesting the resolution
@@ -361,7 +365,8 @@ void FScriptablePropertyBindings::ResolveBindings(UScriptableObject* TargetObjec
 		}
 		else if (Binding.SourceID == ScriptableBindingSources::ExposedStructID)
 		{
-			SourceView = ExposedView;
+			const bool bSelf = Binding.SourcePath.NumSegments() > 0 && Binding.SourcePath.GetSegment(0).GetName() == GET_MEMBER_NAME_CHECKED(FScriptableExposedSelf, Self);
+			SourceView = bSelf ? ExposedSelfView : ExposedView;
 		}
 		else
 		{

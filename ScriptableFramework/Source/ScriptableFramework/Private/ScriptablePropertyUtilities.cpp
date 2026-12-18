@@ -656,12 +656,14 @@ void FScriptablePropertyUtilities::GatherAccessibleStructs(const UScriptableObje
 	}
 
 	// -------------------------------------------------------------------------------
-	// 1.5 Exposed: the holding actor's exposed properties, mirrored in a bag so nothing else of the actor
-	// is listed. Paths are by name, so at runtime they resolve against the actor itself.
+	// 1.5 Exposed: the holding actor as Self, then its exposed properties, mirrored in a bag so nothing else
+	// of the actor is listed. Paths are by name, so at runtime they resolve against the actor itself, and
+	// Self against FScriptableExposedSelf.
 	// -------------------------------------------------------------------------------
 	if (const UClass* ActorClass = FindExposedActorClass(TargetObject))
 	{
 		TArray<FPropertyBagPropertyDesc> ExposedProps;
+		ExposedProps.Emplace(GET_MEMBER_NAME_CHECKED(FScriptableExposedSelf, Self), EPropertyBagPropertyType::Object, ActorClass);
 		for (TFieldIterator<FProperty> It(ActorClass); It; ++It)
 		{
 			if (!IsPropertyExposed(*It)) continue;
@@ -673,13 +675,10 @@ void FScriptablePropertyUtilities::GatherAccessibleStructs(const UScriptableObje
 			}
 		}
 
-		if (!ExposedProps.IsEmpty())
-		{
-			FPropertyBindingBindableStructDescriptor& ExposedDesc = OutStructDescs.AddDefaulted_GetRef();
-			ExposedDesc.Name = FName(TEXT("Exposed"));
-			ExposedDesc.Struct = UPropertyBag::GetOrCreateFromDescs(ExposedProps);
-			ExposedDesc.ID = ScriptableBindingSources::ExposedStructID;
-		}
+		FPropertyBindingBindableStructDescriptor& ExposedDesc = OutStructDescs.AddDefaulted_GetRef();
+		ExposedDesc.Name = FName(TEXT("Exposed"));
+		ExposedDesc.Struct = UPropertyBag::GetOrCreateFromDescs(ExposedProps);
+		ExposedDesc.ID = ScriptableBindingSources::ExposedStructID;
 	}
 
 	// -------------------------------------------------------------------------------

@@ -6,6 +6,7 @@
 #include "StructUtils/PropertyBag.h"
 #include "ScriptableRuntimeData.generated.h"
 
+class AActor;
 class UScriptableObject;
 
 /**
@@ -35,6 +36,16 @@ namespace ScriptableBindingSources
 	/** Hardcoded StructID for the Locals bindable source. */
 	constexpr FGuid LocalsStructID(0, 0, 0, 1);
 
-	/** Hardcoded StructID for the Exposed bindable source: the exposed properties of the actor holding the object. */
+	/** Hardcoded StructID for the Exposed bindable source: the actor holding the object, as Self, and its exposed properties. */
 	constexpr FGuid ExposedStructID(0, 0, 0, 2);
 }
+
+/** What an Exposed binding to Self reads from: the actor holding the object, which has no property of its own to bind to. */
+USTRUCT()
+struct SCRIPTABLEFRAMEWORK_API FScriptableExposedSelf
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<AActor> Self;
+};
