@@ -6,7 +6,6 @@
 #include "ScriptableNodes/ScriptableNode.h"
 #include "ScriptableNodes/ScriptableNode_Entry.h"
 #include "ScriptableNodes/ScriptableNode_SubGraph.h"
-#include "ScriptableNodes/ScriptableNode_Task.h"
 #include "ScriptableTasks/ScriptableTask.h"
 #include "Core/KzBagOps.h"
 
@@ -99,15 +98,9 @@ void UScriptableGraph::RebuildLocalsBagShape()
 
 void UScriptableGraph::RebakeNodeAutoBindings()
 {
-	// Context changed: re-discover auto-bindings on every node and its inner task.
 	for (const TObjectPtr<UScriptableNode>& Node : Nodes)
 	{
-		if (!Node) continue;
-		Node->BakeAutoBindings();
-		if (UScriptableNode_Task* TaskWrapper = Cast<UScriptableNode_Task>(Node))
-		{
-			if (TaskWrapper->Task) { TaskWrapper->Task->BakeAutoBindings(); }
-		}
+		if (Node) { UScriptableObject::BakeAutoBindingsIn(*Node); }
 	}
 }
 #endif

@@ -13,8 +13,11 @@
 #include "ScriptableTasks/ScriptableTask_SetLocal.h"
 #include "Bindings/ScriptablePropertyBindings.h"
 
+#include "Algo/Reverse.h"
 #include "EdGraph/EdGraph.h"
+#include "Engine/World.h"
 #include "Misc/PackageName.h"
+#include "PropertyBindingDataView.h"
 #include "PropertyHandle.h"
 
 #define LOCTEXT_NAMESPACE "ScriptableDefinitionsSource"
@@ -32,6 +35,13 @@ namespace ScriptableDefinitionsSource
 		{
 			OutFields.Add(&CallFunction->ResultLocal);
 		}
+	}
+
+	const FProperty* GetEntriesProperty(EScriptableDefinitionsTab Tab)
+	{
+		return FScriptableContainer::StaticStruct()->FindPropertyByName(Tab == EScriptableDefinitionsTab::Locals
+			? GET_MEMBER_NAME_CHECKED(FScriptableContainer, LocalsDefinitions)
+			: GET_MEMBER_NAME_CHECKED(FScriptableContainer, ContextDefinitions));
 	}
 
 	bool ReadsName(const FScriptablePropertyBinding& Binding, const FGuid& SourceID, FName Name)
@@ -63,7 +73,7 @@ void FScriptableDefinitionsSource::RedirectReferences(ETab Tab, FName OldName, F
 	}
 
 	const FGuid& SourceID = GetSourceID(Tab);
-	ForEachObjectInScope(Tab, [&](UScriptableObject& Object)
+	auto Redirect = [&](UScriptableObject& Object)
 	{
 		TArray<FName*> LocalNameFields;
 		if (Tab == ETab::Locals)
@@ -78,8 +88,8 @@ void FScriptableDefinitionsSource::RedirectReferences(ETab Tab, FName OldName, F
 			return;
 		}
 
-		// Snapshot before the change, so undo restores the old name.
-		Object.Modify();
+		// Snapshot before the change, so undo restores the old name. The owner is what gets saved.
+		Object.Modify(false);
 		for (FScriptablePropertyBinding& Binding : Object.GetPropertyBindings().Bindings)
 		{
 			if (ScriptableDefinitionsSource::ReadsName(Binding, SourceID, OldName))
@@ -94,7 +104,22 @@ void FScriptableDefinitionsSource::RedirectReferences(ETab Tab, FName OldName, F
 				*Field = NewName;
 			}
 		}
-	});
+	};
+	ForEachObjectInScope(Tab, Redirect);
+	ForEachObjectInFollowers(Tab, Redirect);
+}
+
+void FScriptableDefinitionsSource::SyncLocalTypes() const
+{
+	auto Sync = [](UScriptableObject& Object)
+	{
+		if (UScriptableTask_SetLocal* SetLocal = Cast<UScriptableTask_SetLocal>(&Object))
+		{
+			SetLocal->SyncValueType();
+		}
+	};
+	ForEachObjectInScope(ETab::Locals, Sync);
+	ForEachObjectInFollowers(ETab::Locals, Sync);
 }
 
 int32 FScriptableDefinitionsSource::CountReferences(ETab Tab, FName Name) const
@@ -185,6 +210,20 @@ FScriptableContainerDefinitionsSource::FScriptableContainerDefinitionsSource(con
 	Container = RawData.Num() == 1 ? static_cast<FScriptableContainer*>(RawData[0]) : nullptr;
 	const FStructProperty* StructProperty = CastField<FStructProperty>(InHandle->GetProperty());
 	ContainerStruct = StructProperty ? StructProperty->Struct.Get() : FScriptableContainer::StaticStruct();
+
+	// Up to the owner, whose handle has no property. An array and its element are two handles with one name.
+	TSharedPtr<IPropertyHandle> Step = InHandle;
+	while (Step.IsValid() && Step->GetProperty())
+	{
+		const int32 Index = Step->GetIndexInArray();
+		Path.AddPathSegment(Step->GetProperty()->GetFName(), Index);
+		Step = Step->GetParentHandle();
+		if (Index != INDEX_NONE && Step.IsValid())
+		{
+			Step = Step->GetParentHandle();
+		}
+	}
+	Algo::Reverse(Path.GetMutableSegments());
 }
 
 FScriptableContainer* FScriptableContainerDefinitionsSource::GetContainer() const
@@ -197,6 +236,25 @@ FScriptableContainer* FScriptableContainerDefinitionsSource::GetContainer() cons
 		}
 	}
 	return Owners.IsEmpty() ? nullptr : Container;
+}
+
+FScriptableContainer* FScriptableContainerDefinitionsSource::FindContainerIn(UObject& Copy) const
+{
+	TArray<FPropertyBindingPathIndirection> Steps;
+	const bool bFound = Path.ResolveIndirectionsWithValue(FPropertyBindingDataView(&Copy), Steps) && !Steps.IsEmpty();
+	return bFound ? static_cast<FScriptableContainer*>(Steps.Last().GetMutablePropertyAddress()) : nullptr;
+}
+
+void FScriptableContainerDefinitionsSource::ForEachFollower(TFunctionRef<void(UObject&, FScriptableContainer&)> Visit) const
+{
+	for (const TWeakObjectPtr<UObject>& Follower : Followers)
+	{
+		UObject* Copy = Follower.Get();
+		if (FScriptableContainer* Other = Copy ? FindContainerIn(*Copy) : nullptr)
+		{
+			Visit(*Copy, *Other);
+		}
+	}
 }
 
 bool FScriptableContainerDefinitionsSource::IsValid() const
@@ -241,6 +299,24 @@ TArray<FKzNamedVariant>* FScriptableContainerDefinitionsSource::GetLocals() cons
 
 void FScriptableContainerDefinitionsSource::BeginChange(ETab Tab)
 {
+	Followers.Reset();
+	if (const FScriptableContainer* Current = GetContainer())
+	{
+		TArray<UObject*> Copies;
+		Owners[0]->GetArchetypeInstances(Copies);
+		for (UObject* Copy : Copies)
+		{
+			// Rebuilding the bags of a running action would lose its values.
+			const UWorld* World = Copy->GetWorld();
+			const FScriptableContainer* Other = World && World->IsGameWorld() ? nullptr : FindContainerIn(*Copy);
+			if (Other && ScriptableDefinitionsSource::GetEntriesProperty(Tab)->Identical_InContainer(Current, Other))
+			{
+				Copy->Modify(false);
+				Followers.Add(Copy);
+			}
+		}
+	}
+
 	if (Handle->IsValidHandle())
 	{
 		Handle->NotifyPreChange();
@@ -268,6 +344,35 @@ void FScriptableContainerDefinitionsSource::EndChange(ETab Tab)
 	Current->ConstructContext();
 	Current->ConstructLocals();
 
+	// Before the owners hear of the change: copies are rebuilt then, keeping as their own whatever differs from the owner.
+	ForEachFollower([Current, Tab](UObject&, FScriptableContainer& Other)
+	{
+		ScriptableDefinitionsSource::GetEntriesProperty(Tab)->CopyCompleteValue_InContainer(&Other, Current);
+		Other.ConstructContext();
+		Other.ConstructLocals();
+	});
+	if (Tab == ETab::Locals)
+	{
+		SyncLocalTypes();
+	}
+	else
+	{
+		// The tasks nested in the owners don't hear of it, and their auto-bindings read the Context.
+		for (const TWeakObjectPtr<UObject>& Owner : Owners)
+		{
+			UScriptableObject::BakeAutoBindingsIn(*Owner);
+		}
+		ForEachFollower([](UObject& Copy, FScriptableContainer&)
+		{
+			// Following its template leaves nothing to save.
+			UPackage* Package = Copy.GetPackage();
+			const bool bWasDirty = Package->IsDirty();
+			UScriptableObject::BakeAutoBindingsIn(Copy);
+			Package->SetDirtyFlag(bWasDirty);
+		});
+	}
+	Followers.Reset();
+
 	if (Handle->IsValidHandle())
 	{
 		Handle->NotifyPostChange(EPropertyChangeType::ValueSet);
@@ -282,15 +387,6 @@ void FScriptableContainerDefinitionsSource::EndChange(ETab Tab)
 			}
 		}
 	}
-
-	// The owners hear of the change, but not the tasks nested in them, whose auto-bindings read the definitions.
-	for (const TWeakObjectPtr<UObject>& Owner : Owners)
-	{
-		if (UObject* Object = Owner.Get())
-		{
-			UScriptableObject::BakeAutoBindingsIn(*Object);
-		}
-	}
 }
 
 void FScriptableContainerDefinitionsSource::ForEachObjectInScope(ETab Tab, TFunctionRef<void(UScriptableObject&)> Visit) const
@@ -299,6 +395,14 @@ void FScriptableContainerDefinitionsSource::ForEachObjectInScope(ETab Tab, TFunc
 	{
 		VisitContainer(*Current, ContainerStruct, Tab, Visit);
 	}
+}
+
+void FScriptableContainerDefinitionsSource::ForEachObjectInFollowers(ETab Tab, TFunctionRef<void(UScriptableObject&)> Visit) const
+{
+	ForEachFollower([this, Tab, &Visit](UObject&, FScriptableContainer& Other)
+	{
+		VisitContainer(Other, ContainerStruct, Tab, Visit);
+	});
 }
 
 FScriptableGraphDefinitionsSource::FScriptableGraphDefinitionsSource(UScriptableGraph* InGraph)
@@ -375,6 +479,11 @@ void FScriptableGraphDefinitionsSource::EndChange(ETab Tab)
 		: GET_MEMBER_NAME_CHECKED(UScriptableGraph, Context);
 	FPropertyChangedEvent Event(FindFProperty<FProperty>(UScriptableGraph::StaticClass(), PropertyName), EPropertyChangeType::ValueSet);
 	Current->PostEditChangeProperty(Event);
+
+	if (Tab == ETab::Locals)
+	{
+		SyncLocalTypes();
+	}
 }
 
 void FScriptableGraphDefinitionsSource::ForEachObjectInScope(ETab Tab, TFunctionRef<void(UScriptableObject&)> Visit) const

@@ -12,6 +12,22 @@
 class UScriptableObject;
 struct FScriptableContext;
 
+/** Values built again from the definitions of the container, so they never make an instance differ from its template. */
+USTRUCT()
+struct FScriptableRuntimeBag : public FInstancedPropertyBag
+{
+	GENERATED_BODY()
+
+	using FInstancedPropertyBag::operator=;
+
+	bool Identical(const FScriptableRuntimeBag* Other, uint32 PortFlags) const { return true; }
+};
+
+template<>
+struct TStructOpsTypeTraits<FScriptableRuntimeBag> : public TStructOpsTypeTraits<FInstancedPropertyBag>
+{
+};
+
 /** Base struct for any container that provides a Context. */
 USTRUCT(BlueprintType)
 struct SCRIPTABLEFRAMEWORK_API FScriptableContainer
@@ -25,7 +41,7 @@ public:
 
 	/** Shared memory (Blackboard) for this scope. */
 	UPROPERTY(Transient)
-	FInstancedPropertyBag Context;
+	FScriptableRuntimeBag Context;
 
 	/** Per-instance mutable state variables. Seeded with each entry's default value at Register. */
 	UPROPERTY(EditAnywhere, Category = "Locals", meta = (TitleProperty = "Name"))
@@ -33,7 +49,7 @@ public:
 
 	/** Runtime mutable bag for LocalsDefinitions. Written by SetLocal-style tasks, read by bindings via FScriptableRuntimeData. */
 	UPROPERTY(Transient)
-	FInstancedPropertyBag Locals;
+	FScriptableRuntimeBag Locals;
 
 protected:
 	UPROPERTY(Transient)
@@ -73,7 +89,8 @@ public:
 	}
 	const FInstancedPropertyBag& GetLocals() const
 	{
-		return InheritedLocalsBag ? *InheritedLocalsBag : Locals;
+		if (InheritedLocalsBag) return *InheritedLocalsBag;
+		return Locals;
 	}
 
 	/** True when the transient Locals bag does not match the persisted LocalsDefinitions. */

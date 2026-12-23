@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Core/KzNamedVariant.h"
 #include "Core/KzParamDef.h"
+#include "PropertyBindingPath.h"
 
 class IPropertyHandle;
 class UScriptableGraph;
@@ -57,6 +58,9 @@ public:
 	/** Visits each scriptable object that sees the tab's Context or Locals. */
 	virtual void ForEachObjectInScope(ETab Tab, TFunctionRef<void(UScriptableObject&)> Visit) const = 0;
 
+	/** Visits the same objects in the copies of the owners taking the change, as placed actors and child Blueprints do; only inside a change. */
+	virtual void ForEachObjectInFollowers(ETab Tab, TFunctionRef<void(UScriptableObject&)> Visit) const {}
+
 	/** Rewrites what names the entry, from OldName to NewName; only inside a change. For Context and Locals, the bindings and task fields reading it. */
 	virtual void RedirectReferences(ETab Tab, FName OldName, FName NewName);
 
@@ -66,6 +70,9 @@ public:
 	static const FGuid& GetSourceID(ETab Tab);
 
 protected:
+	/** Retypes the values written to the Locals after them; only inside a change. */
+	void SyncLocalTypes() const;
+
 	/** Visits the object, then the objects of the containers nested in it that share the tab's scope. */
 	static void VisitObject(UScriptableObject& Object, ETab Tab, TFunctionRef<void(UScriptableObject&)> Visit);
 
@@ -89,14 +96,27 @@ public:
 	virtual void BeginChange(ETab Tab) override;
 	virtual void EndChange(ETab Tab) override;
 	virtual void ForEachObjectInScope(ETab Tab, TFunctionRef<void(UScriptableObject&)> Visit) const override;
+	virtual void ForEachObjectInFollowers(ETab Tab, TFunctionRef<void(UScriptableObject&)> Visit) const override;
 
 private:
 	FScriptableContainer* GetContainer() const;
+
+	/** The container in the same place of a copy of the owner; null if it isn't there. */
+	FScriptableContainer* FindContainerIn(UObject& Copy) const;
+
+	/** Visits the copies of the owner taking the change, with their container. */
+	void ForEachFollower(TFunctionRef<void(UObject&, FScriptableContainer&)> Visit) const;
 
 	TSharedPtr<IPropertyHandle> Handle;
 	TArray<TWeakObjectPtr<UObject>> Owners;
 	FScriptableContainer* Container = nullptr;
 	const UScriptStruct* ContainerStruct = nullptr;
+
+	/** Where the container is in its owner. */
+	FPropertyBindingPath Path;
+
+	/** Copies of the owner with the same entries as it when the change began. */
+	TArray<TWeakObjectPtr<UObject>> Followers;
 };
 
 /** A graph asset, whose nodes and their tasks all see its Context and Locals. */
