@@ -4,6 +4,7 @@
 #include "ScriptableContainer.h"
 #include "ScriptablePropertyUtilities.h"
 #include "ScriptableRuntimeData.h"
+#include "Components/ActorComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Misc/SecureHash.h"
@@ -31,6 +32,18 @@ void FScriptableObjectTickFunction::ExecuteTickHelper(UScriptableObject* Target,
 		}
 	}
 }
+
+#if WITH_EDITOR
+namespace ScriptableObject
+{
+	/** The component Object is in, if a construction script created it. */
+	UActorComponent* FindConstructedComponent(const UObject& Object)
+	{
+		UActorComponent* Component = Object.GetTypedOuter<UActorComponent>();
+		return Component && Component->IsCreatedByConstructionScript() ? Component : nullptr;
+	}
+}
+#endif
 
 UScriptableObject::UScriptableObject()
 {
@@ -60,10 +73,29 @@ void UScriptableObject::PostLoad()
 	{
 		BindingID = FGuid::NewGuid();
 	}
+
+#if WITH_EDITOR
+	// A level may have saved the flag.
+	if (ScriptableObject::FindConstructedComponent(*this))
+	{
+		ClearFlags(RF_Transactional);
+	}
+#endif
 }
 
 #if WITH_EDITOR
 bool UScriptableObject::bNewIDsOnDuplicate = false;
+
+bool UScriptableObject::Modify(bool bAlwaysMarkDirty)
+{
+	// Undo rebuilds these with their actor. Recorded on their own, they would come back pointing at the objects of the Blueprint.
+	if (UActorComponent* Component = ScriptableObject::FindConstructedComponent(*this))
+	{
+		ClearFlags(RF_Transactional);
+		return Component->Modify(bAlwaysMarkDirty);
+	}
+	return Super::Modify(bAlwaysMarkDirty);
+}
 
 void UScriptableObject::PostEditImport()
 {
