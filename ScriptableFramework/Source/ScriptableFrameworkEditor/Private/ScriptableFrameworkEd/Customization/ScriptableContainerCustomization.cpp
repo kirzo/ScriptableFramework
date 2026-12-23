@@ -411,15 +411,14 @@ void FScriptableContainerCustomization::OnAssetPicked(const FAssetData& AssetDat
 		UClass* WrapperClass = GetWrapperClass();
 		if (WrapperClass)
 		{
-			TSharedPtr<IPropertyHandle> ElementHandle = AddElement(WrapperClass);
-			ScriptableFrameworkEditor::SetWrapperAssetProperty(ElementHandle, AssetData.GetAsset());
+			AddElement(WrapperClass, AssetData.GetAsset());
 		}
 	}
 }
 
-TSharedPtr<IPropertyHandle> FScriptableContainerCustomization::AddElement(const UClass* ElementClass)
+void FScriptableContainerCustomization::AddElement(const UClass* ElementClass, UObject* WrappedAsset)
 {
-	if (!ListHandle.IsValid() || !ElementClass) return nullptr;
+	if (!ListHandle.IsValid() || !ElementClass) return;
 
 	FScopedTransaction Transaction(LOCTEXT("AddElement", "Add Element"));
 
@@ -431,18 +430,25 @@ TSharedPtr<IPropertyHandle> FScriptableContainerCustomization::AddElement(const 
 
 	if (NewElementHandle.IsValid())
 	{
+		ScriptableFrameworkEditor::FInstancedObjectChange Change(NewElementHandle.ToSharedRef());
 		StructHandle->NotifyPreChange();
 
+		// Interactive, so the Blueprint editor does not rebuild its instances before they have the new object.
 		PropertyCustomizationHelpers::CreateNewInstanceOfEditInlineObjectClass(
 			NewElementHandle.ToSharedRef(),
 			const_cast<UClass*>(ElementClass),
-			EPropertyValueSetFlags::DefaultFlags
+			EPropertyValueSetFlags::InteractiveChange | EPropertyValueSetFlags::NotTransactable
 		);
 
-	  StructHandle->NotifyPostChange(EPropertyChangeType::ValueSet);
-	}
+		if (WrappedAsset)
+		{
+			ScriptableFrameworkEditor::SetWrapperAssetProperty(NewElementHandle, WrappedAsset);
+		}
 
-	return NewElementHandle;
+		Change.Finish();
+		StructHandle->NotifyPostChange(EPropertyChangeType::ValueSet);
+		StructHandle->NotifyFinishedChangingProperties();
+	}
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -39,8 +39,11 @@ public:
 	virtual void PostDuplicate(bool bDuplicateForPIE) override;
 
 public:
-	/** Re-bakes the auto-bindings on this object. Normally invoked via PreSave / PostEditChange / PostDuplicate; expose it so editor code that mutates context shape externally (e.g. the Context popup on FScriptableContainer) can trigger the refresh without going through those hooks. */
+	/** Re-bakes the auto-bindings on this object. Normally invoked via PreSave / PostEditChange; expose it so editor code that mutates context shape externally (e.g. the Context popup on FScriptableContainer) can trigger the refresh without going through those hooks. */
 	void BakeAutoBindings();
+
+	/** BakeAutoBindings on Object and on every scriptable object inside it. Call it once they are in their container: before that there is no context to bind to. */
+	static void BakeAutoBindingsIn(UObject& Object);
 
 	/** Gives new IDs to this object and the ones inside it where their owner already has them, as with a copy next to its original. The bindings between them follow. */
 	void MakeBindingIDsUnique();

@@ -247,6 +247,19 @@ void UScriptableObject::BakeAutoBindings()
 	}
 }
 
+void UScriptableObject::BakeAutoBindingsIn(UObject& Object)
+{
+	TArray<UObject*> Objects = { &Object };
+	GetObjectsWithOuter(&Object, Objects, EGetObjectsFlags::IncludeNestedObjects);
+	for (UObject* Nested : Objects)
+	{
+		if (UScriptableObject* ScriptableObject = Cast<UScriptableObject>(Nested))
+		{
+			ScriptableObject->BakeAutoBindings();
+		}
+	}
+}
+
 void UScriptableObject::PreSave(FObjectPreSaveContext SaveContext)
 {
 	Super::PreSave(SaveContext);
@@ -298,16 +311,10 @@ void UScriptableObject::PostDuplicate(bool bDuplicateForPIE)
 {
 	Super::PostDuplicate(bDuplicateForPIE);
 
+	// It keeps the original's auto-bindings: it may not be in its container yet, and a rebake would find no context and lose them.
 	if (bNewIDsOnDuplicate)
 	{
 		MakeBindingIDsUnique();
-	}
-
-	// A PIE duplicate inherits the original's bindings and may not be parented to its world yet here,
-	// so the world gate in BakeAutoBindings can't catch it — skip explicitly. Editor duplicates rebake.
-	if (!bDuplicateForPIE)
-	{
-		BakeAutoBindings();
 	}
 }
 

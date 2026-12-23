@@ -95,7 +95,7 @@ private:
 	void OnAssetPicked(const FAssetData& AssetData);
 
 	/** Adds a new element of the given class to the array. */
-	TSharedPtr<IPropertyHandle> AddElement(const UClass* ElementClass);
+	void AddElement(const UClass* ElementClass, UObject* WrappedAsset = nullptr);
 
 	/** Callback to toggle mode (generic implementation flips the uint8). */
 	FReply OnModeClicked();

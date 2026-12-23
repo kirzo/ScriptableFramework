@@ -33,6 +33,7 @@ namespace ScriptableGraphEditorHelpers
 		UScriptableNode_Task* RuntimeNode = NewObject<UScriptableNode_Task>(GraphAsset, NAME_None, RF_Transactional);
 		RuntimeNode->Task = NewObject<UScriptableTask>(RuntimeNode, TaskClass, NAME_None, RF_Transactional);
 		GraphAsset->Nodes.Add(RuntimeNode);
+		UScriptableObject::BakeAutoBindingsIn(*RuntimeNode);
 
 		// Spawn the matching visual node.
 		UScriptableEdGraphNode_Task* EdNode = NewObject<UScriptableEdGraphNode_Task>(ParentGraph, UScriptableEdGraphNode_Task::StaticClass(), NAME_None, RF_Transactional);
@@ -61,6 +62,7 @@ namespace ScriptableGraphEditorHelpers
 		// Plain native node (Branch, Sequence, etc.). No wrapper, no inner task.
 		UScriptableNode* RuntimeNode = NewObject<UScriptableNode>(GraphAsset, NodeClass, NAME_None, RF_Transactional);
 		GraphAsset->Nodes.Add(RuntimeNode);
+		UScriptableObject::BakeAutoBindingsIn(*RuntimeNode);
 
 		UClass* EdNodeClass = FScriptableEdGraphNodeRegistry::FindEdNodeClassFor(RuntimeNode);
 		if (!EdNodeClass) EdNodeClass = UScriptableEdGraphNode_Native::StaticClass();

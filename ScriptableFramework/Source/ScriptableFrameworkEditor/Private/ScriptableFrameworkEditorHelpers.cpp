@@ -14,6 +14,7 @@
 #include "ScriptableNodes/ScriptableNode_Exit.h"
 #include "ScriptableNodes/ScriptableGraphConnection.h"
 #include "Core/KzValidationTypes.h"
+#include "Components/ActorComponent.h"
 #include "StructUtils/InstancedStruct.h"
 #include "IPropertyAccessEditor.h"
 #include "PropertyBindingBindableStructDescriptor.h"
@@ -317,6 +318,56 @@ namespace ScriptableFrameworkEditor
 				NewObj->Modify();
 				void* ValuePtr = AssetProp->ContainerPtrToValuePtr<void>(NewObj);
 				AssetProp->SetObjectPropertyValue(ValuePtr, Asset);
+			}
+		}
+	}
+
+	FInstancedObjectChange::FInstancedObjectChange(const TSharedRef<IPropertyHandle>& InHandle)
+		: Handle(InHandle)
+	{
+		TArray<UObject*> Objects;
+		Handle->GetOuterObjects(Objects);
+
+		for (UObject* Object : Objects)
+		{
+			if (!Object) continue;
+
+			TArray<UObject*>& Instances = InstancesPerObject.Add(Object);
+			Object->GetArchetypeInstances(Instances);
+
+			const uint8* Value = Handle->GetValueBaseAddress(reinterpret_cast<uint8*>(Object));
+			Instances.RemoveAll([this, Value](UObject* Instance)
+				{
+					const uint8* InstanceValue = Handle->GetValueBaseAddress(reinterpret_cast<uint8*>(Instance));
+					return !Value || !InstanceValue || !Handle->GetProperty()->Identical(Value, InstanceValue, PPF_DeepComparison);
+				});
+		}
+	}
+
+	void FInstancedObjectChange::Finish()
+	{
+		const FObjectPropertyBase* Property = CastField<FObjectPropertyBase>(Handle->GetProperty());
+
+		for (const TPair<UObject*, TArray<UObject*>>& Pair : InstancesPerObject)
+		{
+			const uint8* Value = Handle->GetValueBaseAddress(reinterpret_cast<uint8*>(Pair.Key));
+			UObject* NewInstance = Property && Value ? Property->GetObjectPropertyValue(Value) : nullptr;
+			if (!NewInstance) continue;
+
+			UScriptableObject::BakeAutoBindingsIn(*NewInstance);
+
+			const FString Path = FString::Printf(TEXT("\"%s\""), *NewInstance->GetPathName().ReplaceQuotesWithEscapedQuotes());
+			for (UObject* Instance : Pair.Value)
+			{
+				Instance->Modify(false);
+
+				// The new object takes this flag from its owner, and undo rebuilds what a construction script created: see UScriptableObject::Modify.
+				const UActorComponent* Component = Cast<UActorComponent>(Instance);
+				if (Component && Component->IsCreatedByConstructionScript())
+				{
+					Instance->ClearFlags(RF_Transactional);
+				}
+				Property->ImportText_Direct(*Path, Handle->GetValueBaseAddress(reinterpret_cast<uint8*>(Instance)), Instance, PPF_InstanceSubobjects);
 			}
 		}
 	}

@@ -1295,6 +1295,7 @@ void FScriptableGraphEditor::OnPasteAtCursor()
 		UScriptableNode* NewRuntimeNode = NewRuntimeNodes[i];
 
 		GraphAsset->Nodes.Add(NewRuntimeNode);
+		UScriptableObject::BakeAutoBindingsIn(*NewRuntimeNode);
 
 		// Position: use the header offset if available, otherwise fall back to cascade.
 		FVector2f Location;

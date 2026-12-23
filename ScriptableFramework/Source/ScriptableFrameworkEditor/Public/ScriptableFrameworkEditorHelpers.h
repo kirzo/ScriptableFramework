@@ -51,6 +51,23 @@ namespace ScriptableFrameworkEditor
 	/** Helper to set the internal asset on wrapper tasks. */
 	void SetWrapperAssetProperty(TSharedPtr<IPropertyHandle> Handle, UObject* Asset);
 
+	/**
+	 * A new object in an instanced property. Finish bakes its auto-bindings and copies it to the instances of the edited template that
+	 * still had the previous object: the engine compares paths to find them, so it misses every instanced object.
+	 * Construct it before creating the object, and call Finish before notifying the change.
+	 */
+	class FInstancedObjectChange
+	{
+	public:
+		explicit FInstancedObjectChange(const TSharedRef<IPropertyHandle>& InHandle);
+
+		void Finish();
+
+	private:
+		TSharedRef<IPropertyHandle> Handle;
+		TMap<UObject*, TArray<UObject*>> InstancesPerObject;
+	};
+
 	/** BFS over Graph->Connections from EntryNodeID + every ReceiveEvent + Exit. */
 	TSet<FGuid> ComputeReachableNodeIds(const UScriptableGraph* Graph);
 

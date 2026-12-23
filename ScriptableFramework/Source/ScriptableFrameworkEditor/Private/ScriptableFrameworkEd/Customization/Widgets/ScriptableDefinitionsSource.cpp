@@ -16,7 +16,6 @@
 #include "EdGraph/EdGraph.h"
 #include "Misc/PackageName.h"
 #include "PropertyHandle.h"
-#include "UObject/UObjectHash.h"
 
 #define LOCTEXT_NAMESPACE "ScriptableDefinitionsSource"
 
@@ -289,15 +288,7 @@ void FScriptableContainerDefinitionsSource::EndChange(ETab Tab)
 	{
 		if (UObject* Object = Owner.Get())
 		{
-			TArray<UObject*> NestedObjects;
-			GetObjectsWithOuter(Object, NestedObjects, EGetObjectsFlags::IncludeNestedObjects);
-			for (UObject* Nested : NestedObjects)
-			{
-				if (UScriptableObject* Scriptable = Cast<UScriptableObject>(Nested))
-				{
-					Scriptable->BakeAutoBindings();
-				}
-			}
+			UScriptableObject::BakeAutoBindingsIn(*Object);
 		}
 	}
 }

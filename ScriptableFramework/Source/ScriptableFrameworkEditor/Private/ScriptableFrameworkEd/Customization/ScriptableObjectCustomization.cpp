@@ -1742,6 +1742,8 @@ void FScriptableObjectCustomization::OnPasteNode()
 	TArray<void*> RawData;
 	PropertyHandle->AccessRawData(RawData);
 
+	ScriptableFrameworkEditor::FInstancedObjectChange Change(PropertyHandle.ToSharedRef());
+
 	// One copy per edited object, owned by it: a single shared instance would belong to the first object only.
 	TArray<UObject*> NewInstances;
 	for (UObject* Outer : OuterObjects)
@@ -1793,6 +1795,7 @@ void FScriptableObjectCustomization::OnPasteNode()
 		}
 	}
 
+	Change.Finish();
 	PropertyHandle->NotifyPostChange(EPropertyChangeType::ValueSet);
 
 	if (PropertyUtilities)
@@ -1803,15 +1806,57 @@ void FScriptableObjectCustomization::OnPasteNode()
 
 void FScriptableObjectCustomization::OnDuplicateNode() const
 {
-	const int32 Index = PropertyHandle->GetArrayIndex();
-	if (const TSharedPtr<IPropertyHandle> ParentHandle = PropertyHandle->GetParentHandle())
+	const TSharedPtr<IPropertyHandle> ParentHandle = PropertyHandle->GetParentHandle();
+	const TSharedPtr<IPropertyHandleArray> ArrayHandle = ParentHandle.IsValid() ? ParentHandle->AsArray() : nullptr;
+	if (!ArrayHandle.IsValid()) return;
+
+	TArray<void*> RawData;
+	PropertyHandle->AccessRawData(RawData);
+
+	TArray<UObject*> Originals;
+	for (void* Data : RawData)
 	{
-		if (const TSharedPtr<IPropertyHandleArray> ArrayHandle = ParentHandle->AsArray())
+		Originals.Add(Data ? *static_cast<UObject**>(Data) : nullptr);
+	}
+
+	const int32 NewIndex = PropertyHandle->GetArrayIndex() + 1;
+	uint32 NumElements = 0;
+	ArrayHandle->GetNumElements(NumElements);
+
+	FScopedTransaction Transaction(LOCTEXT("DuplicateNode", "Duplicate Scriptable Object"));
+
+	// An empty row first, then the copy: DuplicateItem names the copy of each instance on its own, and an instance with other names stops following its template.
+	if (NewIndex < static_cast<int32>(NumElements))
+	{
+		ArrayHandle->Insert(NewIndex);
+	}
+	else
+	{
+		ArrayHandle->AddItem();
+	}
+
+	const TSharedPtr<IPropertyHandle> NewHandle = ParentHandle->GetChildHandle(NewIndex);
+	if (!NewHandle.IsValid()) return;
+
+	ScriptableFrameworkEditor::FInstancedObjectChange Change(NewHandle.ToSharedRef());
+	NewHandle->NotifyPreChange();
+
+	RawData.Reset();
+	NewHandle->AccessRawData(RawData);
+	for (int32 Index = 0; Index < RawData.Num(); ++Index)
+	{
+		// With several objects edited, Insert adds the row only to the first one.
+		UObject** Value = static_cast<UObject**>(RawData[Index]);
+		if (Value && !*Value && Originals.IsValidIndex(Index) && Originals[Index])
 		{
 			TGuardValue<bool> NewIDs(UScriptableObject::bNewIDsOnDuplicate, true);
-			ArrayHandle->DuplicateItem(Index);
+			*Value = DuplicateObject<UObject>(Originals[Index], Originals[Index]->GetOuter());
 		}
 	}
+
+	Change.Finish();
+	NewHandle->NotifyPostChange(EPropertyChangeType::ValueSet);
+	NewHandle->NotifyFinishedChangingProperties();
 }
 
 void FScriptableObjectCustomization::OnDelete()
@@ -1993,12 +2038,14 @@ void FScriptableObjectCustomization::InstantiateClass(const UClass* NewClass, TF
 	if (NewClass->IsChildOf(GetBaseClass()))
 	{
 		FScopedTransaction Transaction(LOCTEXT("InstantiateClass", "Instantiate Class"));
+		ScriptableFrameworkEditor::FInstancedObjectChange Change(PropertyHandle.ToSharedRef());
 		PropertyHandle->NotifyPreChange();
 
+		// An interactive change never closes the transaction it opens.
 		PropertyCustomizationHelpers::CreateNewInstanceOfEditInlineObjectClass(
 			PropertyHandle.ToSharedRef(),
 			const_cast<UClass*>(NewClass),
-			EPropertyValueSetFlags::InteractiveChange
+			EPropertyValueSetFlags::InteractiveChange | EPropertyValueSetFlags::NotTransactable
 		);
 
 		if (OnInstanceCreated)
@@ -2006,6 +2053,7 @@ void FScriptableObjectCustomization::InstantiateClass(const UClass* NewClass, TF
 			OnInstanceCreated();
 		}
 
+		Change.Finish();
 		PropertyHandle->NotifyPostChange(EPropertyChangeType::ValueSet);
 
 		if (PropertyUtilities) PropertyUtilities->ForceRefresh();
