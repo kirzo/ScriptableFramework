@@ -129,7 +129,7 @@ bool UScriptableCondition_IsValid::Evaluate_Implementation() const
 
 bool UScriptableCondition_WorldStarting::Evaluate_Implementation() const
 {
-	// The world flags BeginPlay as begun only after every actor of the map has received it
+	// The world flags BeginPlay as begun only after every actor of the map has received it; its first tick leaves the time at that tick's delta
 	const UWorld* World = GetWorld();
-	return World && !World->GetBegunPlay();
+	return World && (!World->GetBegunPlay() || World->GetTimeSeconds() <= World->GetDeltaSeconds());
 }

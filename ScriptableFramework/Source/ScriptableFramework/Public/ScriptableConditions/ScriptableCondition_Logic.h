@@ -104,7 +104,7 @@ protected:
 	virtual bool Evaluate_Implementation() const override;
 };
 
-/** True while the world dispatches BeginPlay to the actors of the map being loaded. */
+/** True while the world dispatches BeginPlay to the actors of the map being loaded, and during its first tick. */
 UCLASS(DisplayName = "World Starting", meta = (ConditionCategory = "System|World"))
 class SCRIPTABLEFRAMEWORK_API UScriptableCondition_WorldStarting : public UScriptableCondition
 {

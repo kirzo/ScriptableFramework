@@ -323,7 +323,7 @@ A complete logic toolkit out of the box:
 - **`UScriptableCondition_Distance`** — squared-distance check between two actors with the same set of comparison operators.
 - **`UScriptableCondition_Probability`** — `0..1` chance, useful for non-deterministic gameplay (`30% Chance`).
 - **`UScriptableCondition_IsValid`** — null/garbage-collection check on any UObject reference.
-- **`UScriptableCondition_WorldStarting`** — true while the world dispatches BeginPlay to the actors of the map being loaded (`UWorld::GetBegunPlay` still false). Lets an action skip what only makes sense once the game is running, like a fade.
+- **`UScriptableCondition_WorldStarting`** — true while the world dispatches BeginPlay to the actors of the map being loaded (`UWorld::GetBegunPlay` still false), and during its first tick. Lets an action skip what only makes sense once the game is running, like a fade.
 - **`UScriptableCondition_NestedRequirement`** — nested requirement with its own mode and negation, inheriting the parent context. Renders inline like a fold-out group in the editor.
 
 ### StateTree Integration
