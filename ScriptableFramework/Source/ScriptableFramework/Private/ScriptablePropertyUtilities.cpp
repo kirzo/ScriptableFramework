@@ -343,29 +343,25 @@ namespace
 
 TConstArrayView<FKzNamedVariant> FScriptablePropertyUtilities::FindLocalsDeclarationFor(const UObject* Node)
 {
-	if (!Node) return {};
-
-	if (const UScriptableGraph* Graph = Node->GetTypedOuter<UScriptableGraph>())
+	for (const UObject* Child = Node; Child && Child->GetOuter(); Child = Child->GetOuter())
 	{
-		return TConstArrayView<FKzNamedVariant>(Graph->Locals);
-	}
+		UObject* Owner = Child->GetOuter();
+		if (const UScriptableGraph* Graph = Cast<UScriptableGraph>(Owner))
+		{
+			return TConstArrayView<FKzNamedVariant>(Graph->Locals);
+		}
 
-	for (UObject* Cursor = const_cast<UObject*>(Node->GetOuter()); Cursor; Cursor = Cursor->GetOuter())
-	{
-		bool bFound = false;
 		TConstArrayView<FKzNamedVariant> Locals;
-		VisitContainers(Cursor->GetClass(), Cursor, [Node, &bFound, &Locals](FScriptableContainer& Container, const UScriptStruct* ContainerStruct, const FProperty*)
+		VisitContainers(Owner->GetClass(), Owner, [Child, &Locals](FScriptableContainer& Container, const UScriptStruct* ContainerStruct, const FProperty*)
 			{
 				const FArrayProperty* HoldingArray = nullptr;
-				if (FindNodeInContainer(ContainerStruct, &Container, Node, HoldingArray) == INDEX_NONE) return false;
+				if (FindNodeInContainer(ContainerStruct, &Container, Child, HoldingArray) == INDEX_NONE) return false;
 
-				bFound = true;
 				Locals = TConstArrayView<FKzNamedVariant>(Container.LocalsDefinitions);
 				return true;
 			});
 
-		// The nearest container owns the answer, even when it declares no locals at all
-		if (bFound) return Locals;
+		if (Locals.Num() > 0) return Locals;
 	}
 	return {};
 }
@@ -559,44 +555,41 @@ void FScriptablePropertyUtilities::GatherAccessibleStructs(const UScriptableObje
 		};
 
 	// -------------------------------------------------------------------------------
-	// 1. Context Hierarchy (Single Effective Scope via Reflection)
+	// 1. Context and Locals, each from the nearest scope that has any: declaring one doesn't hide the parent's other
 	// -------------------------------------------------------------------------------
 	const UObject* CurrentNode = TargetObject;
 	bool bFoundContext = false;
+	bool bFoundLocals = false;
 
-	while (CurrentNode && !bFoundContext)
+	while (CurrentNode && !(bFoundContext && bFoundLocals))
 	{
-		bool bFoundLocals = false;
-
 		// Try to find the FScriptableContainer structurally wrapping the CurrentNode
 		if (FScriptableContainer* Container = FindContainerForNode(CurrentNode))
 		{
 			// GetContext() rebuilds the transient bag from ContextDefinitions on the fly when needed
 			// (after load it's empty until something hydrates it); without this the bake at PreSave
 			// would see no context and wipe the task's auto-bindings.
-			FInstancedPropertyBag& Bag = Container->GetContext();
-			if (Bag.IsValid() && Bag.GetNumPropertiesInBag() > 0)
+			const FInstancedPropertyBag* Bag = bFoundContext ? nullptr : &Container->GetContext();
+			if (Bag && Bag->IsValid() && Bag->GetNumPropertiesInBag() > 0)
 			{
 				FPropertyBindingBindableStructDescriptor& ContextDesc = OutStructDescs.AddDefaulted_GetRef();
 				ContextDesc.Name = FName(TEXT("Context"));
-				ContextDesc.Struct = Bag.GetPropertyBagStruct();
+				ContextDesc.Struct = Bag->GetPropertyBagStruct();
 				ContextDesc.ID = ScriptableBindingSources::ContextStructID;
 
 				bFoundContext = true;
 			}
 
 			// GetLocals() rebuilds the runtime bag's shape from LocalsDefinitions on demand, mirroring Context.
-			FInstancedPropertyBag& LocalsBag = Container->GetLocals();
-			if (LocalsBag.IsValid() && LocalsBag.GetNumPropertiesInBag() > 0)
+			const FInstancedPropertyBag* LocalsBag = bFoundLocals ? nullptr : &Container->GetLocals();
+			if (LocalsBag && LocalsBag->IsValid() && LocalsBag->GetNumPropertiesInBag() > 0)
 			{
 				FPropertyBindingBindableStructDescriptor& LocalsDesc = OutStructDescs.AddDefaulted_GetRef();
 				LocalsDesc.Name = FName(TEXT("Locals"));
-				LocalsDesc.Struct = LocalsBag.GetPropertyBagStruct();
+				LocalsDesc.Struct = LocalsBag->GetPropertyBagStruct();
 				LocalsDesc.ID = ScriptableBindingSources::LocalsStructID;
 				bFoundLocals = true;
 			}
-
-			if (bFoundContext || bFoundLocals) break;
 		}
 
 		// Graph fallback: UScriptableGraph holds Context as a flat field and exposes Locals via GetLocalsShape.
@@ -605,7 +598,7 @@ void FScriptablePropertyUtilities::GatherAccessibleStructs(const UScriptableObje
 			UScriptableGraph* Graph = const_cast<UScriptableGraph*>(ConstGraph);
 			if (const FInstancedPropertyBag* AssetContext = Graph->GetContext())
 			{
-				if (AssetContext->IsValid() && AssetContext->GetNumPropertiesInBag() > 0)
+				if (!bFoundContext && AssetContext->IsValid() && AssetContext->GetNumPropertiesInBag() > 0)
 				{
 					FPropertyBindingBindableStructDescriptor& ContextDesc = OutStructDescs.AddDefaulted_GetRef();
 					ContextDesc.Name = FName(TEXT("Context"));
@@ -618,7 +611,7 @@ void FScriptablePropertyUtilities::GatherAccessibleStructs(const UScriptableObje
 
 			if (const FInstancedPropertyBag* LocalsShape = Graph->GetLocalsShape())
 			{
-				if (LocalsShape->IsValid() && LocalsShape->GetNumPropertiesInBag() > 0)
+				if (!bFoundLocals && LocalsShape->IsValid() && LocalsShape->GetNumPropertiesInBag() > 0)
 				{
 					FPropertyBindingBindableStructDescriptor& LocalsDesc = OutStructDescs.AddDefaulted_GetRef();
 					LocalsDesc.Name = FName(TEXT("Locals"));
@@ -637,7 +630,7 @@ void FScriptablePropertyUtilities::GatherAccessibleStructs(const UScriptableObje
 			UScriptableObjectAsset* Asset = const_cast<UScriptableObjectAsset*>(ConstAsset);
 			if (const FInstancedPropertyBag* AssetContext = Asset->GetContext())
 			{
-				if (AssetContext->IsValid() && AssetContext->GetNumPropertiesInBag() > 0)
+				if (!bFoundContext && AssetContext->IsValid() && AssetContext->GetNumPropertiesInBag() > 0)
 				{
 					FPropertyBindingBindableStructDescriptor& ContextDesc = OutStructDescs.AddDefaulted_GetRef();
 					ContextDesc.Name = FName(TEXT("Context"));

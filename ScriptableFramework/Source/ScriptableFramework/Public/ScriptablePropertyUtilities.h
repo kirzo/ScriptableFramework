@@ -31,9 +31,8 @@ public:
 
 #if WITH_EDITOR
 	/**
-	 * Returns a view over whichever Locals declaration applies to this object. Two supported authoring
-	 * contexts: a UScriptableGraph in the outer chain (Graph->Locals), or an FScriptableContainer member
-	 * found by reflecting each owner for a container whose arrays hold the object (LocalsDefinitions).
+	 * Returns a view over the Locals this object reads and writes at runtime: those of the nearest container
+	 * holding it that declares any, since the ones that don't share their parent's, or else its graph's.
 	 */
 	static TConstArrayView<FKzNamedVariant> FindLocalsDeclarationFor(const UObject* Node);
 
