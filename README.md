@@ -107,7 +107,7 @@ Optional plugins are disabled by default; enable only the ones you need.
 
 - **`Sequence`** — tasks run one after another. The action finishes when the last one finishes.
 - **`Parallel`** — all tasks start simultaneously. The action finishes when every task has finished.
-- **`Race`** — all tasks start simultaneously. The action finishes when the first one finishes, stopping the rest: a task that holds something until stopped, such as a mode or a hidden layer, lasts exactly as long as the one beside it.
+- **`Race`** — all tasks start simultaneously. The action finishes when the first one finishes, stopping the rest: a task that holds something until stopped, such as a mode or a hidden layer, lasts exactly as long as the one beside it. A disabled task, or a Branch with nothing to run, ends without winning the race.
 - **`Run(Owner)`** registers all sub-tasks, injects the binding map, context and locals, and kicks off execution.
 - **`Run(MoveTemp(Action), Owner)`** — fire-and-forget static overload (see [Async &amp; Fire-and-Forget Execution](#async--fire-and-forget-execution)).
 - **`Reset()`** halts execution and propagates a hard reset to every task (great for revertible side effects).

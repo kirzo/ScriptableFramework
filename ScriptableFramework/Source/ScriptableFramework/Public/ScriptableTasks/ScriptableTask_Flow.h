@@ -48,7 +48,7 @@ private:
 
 /**
  * Runs True Action or False Action depending on Requirement, evaluated when the task begins, and finishes
- * when that action does (at once if it is empty). Both actions and the requirement inherit the parent scope.
+ * when that action does (at once if it is empty, which wins no race). Both actions and the requirement inherit the parent scope.
  */
 UCLASS(DisplayName = "Branch", meta = (TaskCategory = "System|Flow"))
 class SCRIPTABLEFRAMEWORK_API UScriptableTask_Branch : public UScriptableTask
@@ -69,6 +69,8 @@ public:
 	virtual void OnRegister() override;
 	virtual void OnUnregister() override;
 	//~ End of UScriptableObject interface
+
+	virtual bool WinsRace() const override;
 
 protected:
 	//~ UScriptableTask interface

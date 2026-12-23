@@ -403,8 +403,7 @@ void FScriptableAction::OnSubTaskFinished(UScriptableTask* Task)
 		Task->OnTaskStoppedNative.RemoveAll(this);
 	}
 
-	// A disabled task never ran, so it wins no race
-	if (Mode == EScriptableActionMode::Race && Task && Task->IsEnabled())
+	if (Mode == EScriptableActionMode::Race && Task && Task->WinsRace())
 	{
 		Finish(true);
 		return;

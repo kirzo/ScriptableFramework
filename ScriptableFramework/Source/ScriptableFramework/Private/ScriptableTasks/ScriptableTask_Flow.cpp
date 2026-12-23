@@ -112,6 +112,11 @@ void UScriptableTask_Branch::OnUnregister()
 	RuntimeAction.ReleaseNested();
 }
 
+bool UScriptableTask_Branch::WinsRace() const
+{
+	return Super::WinsRace() && RuntimeAction.Tasks.ContainsByPredicate([](const UScriptableTask* Task) { return Task && Task->WinsRace(); });
+}
+
 void UScriptableTask_Branch::ResetTask()
 {
 	RuntimeAction.OnActionFinish.RemoveAll(this);

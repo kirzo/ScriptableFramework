@@ -113,6 +113,9 @@ public:
 	 */
 	virtual bool IsStoppable() const { return bStoppable; }
 
+	/** Whether its end ends the Race it runs in. False for a task that ran nothing. */
+	virtual bool WinsRace() const { return IsEnabled(); }
+
 	virtual bool IsReadyToTick() const override { return HasBegun(); }
 
 	virtual void OnUnregister() override;
