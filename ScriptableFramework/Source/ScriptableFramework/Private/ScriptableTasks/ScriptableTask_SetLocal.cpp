@@ -15,16 +15,17 @@ UScriptableTask_SetLocal::UScriptableTask_SetLocal()
 
 void UScriptableTask_SetLocal::BeginTask()
 {
-	FInstancedPropertyBag* Locals = GetMutableLocals();
-	if (!Locals || VarName.IsNone())
+	if (!VarName.IsNone())
 	{
-		Finish();
-		return;
+		// Straight into the declared local: adding it to the bag again would retype it for its readers.
+		FInstancedPropertyBag* Locals = GetMutableLocals();
+		const FPropertyBagPropertyDesc* Desc = Locals ? Locals->FindPropertyDescByName(VarName) : nullptr;
+		const FProperty* Property = Desc ? Desc->CachedProperty : nullptr;
+		if (!Property || !Value.ToProperty(Property, Property->ContainerPtrToValuePtr<void>(Locals->GetMutableValue().GetMemory())))
+		{
+			UE_LOG(LogScriptableTask, Warning, TEXT("%s: Local '%s' not found or of another type; nothing written."), *GetName(), *VarName.ToString());
+		}
 	}
-
-	// WriteToBag handles type checks against the bag's declared descriptor and skips the write on mismatch.
-	const FKzNamedVariant Tmp(VarName, Value);
-	Tmp.WriteToBag(*Locals);
 	Finish();
 }
 
@@ -39,20 +40,38 @@ void UScriptableTask_SetLocal::PostEditChangeProperty(FPropertyChangedEvent& Pro
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
-	// Force-sync Value's type to the picked local. No feedback loop because we only mutate on real mismatches.
-	const FKzNamedVariant* Local = FindOwningLocal();
-	if (!Local)
+	if (PropertyChangedEvent.GetPropertyName() != GET_MEMBER_NAME_CHECKED(UScriptableTask_SetLocal, VarName))
 	{
-		// VarName empty or pointing at a missing local: clear Value so the editor doesn't show a stale slot.
-		if (Value.IsValid()) Value.Reset();
+		SyncValueType();
 		return;
 	}
 
-	const EPropertyBagPropertyType DesiredType = Local->GetValue().GetType();
-	const UObject* DesiredTypeObject = Local->GetValue().GetTypeObject();
-	if (Value.GetType() != DesiredType || Value.GetTypeObject() != DesiredTypeObject)
+	// The copies of a template already took the name, but only the template hears of it.
+	TArray<UObject*> Tasks;
+	GetArchetypeInstances(Tasks);
+	Tasks.Add(this);
+	for (UObject* Object : Tasks)
 	{
-		Value.SetType(DesiredType, DesiredTypeObject);
+		UScriptableTask_SetLocal* Task = CastChecked<UScriptableTask_SetLocal>(Object);
+		if (Task->FindOwningLocal())
+		{
+			Task->SyncValueType();
+		}
+		else if (Task->Value.IsValid())
+		{
+			Task->Modify(false);
+			Task->Value.Reset();
+		}
+	}
+}
+
+void UScriptableTask_SetLocal::SyncValueType()
+{
+	const FKzNamedVariant* Local = FindOwningLocal();
+	if (Local && (Value.GetType() != Local->GetValue().GetType() || Value.GetTypeObject() != Local->GetValue().GetTypeObject()))
+	{
+		Modify(false);
+		Value.SetType(Local->GetValue().GetType(), Local->GetValue().GetTypeObject());
 	}
 }
 

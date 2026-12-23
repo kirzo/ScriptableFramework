@@ -33,6 +33,9 @@ public:
 #if WITH_EDITOR
 	virtual FText GetDisplayTitle() const override;
 	virtual void PostEditChangeProperty(struct FPropertyChangedEvent& PropertyChangedEvent) override;
+
+	/** Retypes Value after its local. Keeps it when there is no such local, as while pasting, before the task is in its action. */
+	void SyncValueType();
 #endif
 
 protected:
