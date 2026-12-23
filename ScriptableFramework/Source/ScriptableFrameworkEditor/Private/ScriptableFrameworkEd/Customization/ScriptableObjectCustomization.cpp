@@ -1786,16 +1786,6 @@ void FScriptableObjectCustomization::OnPasteNode()
 
 	for (int32 Index = 0; Index < NewInstances.Num(); ++Index)
 	{
-		// The bindings were pasted with the OLD object's StructID: retarget them to this instance's ID.
-		if (UScriptableObject* ScriptableObj = Cast<UScriptableObject>(NewInstances[Index]))
-		{
-			const FGuid NewGuid = ScriptableObj->GetBindingID();
-			for (FScriptablePropertyBinding& Binding : ScriptableObj->GetPropertyBindings().Bindings)
-			{
-				Binding.TargetPath.SetStructID(NewGuid);
-			}
-		}
-
 		// FObjectProperty stores a UObject*
 		if (RawData[Index])
 		{
@@ -1818,6 +1808,7 @@ void FScriptableObjectCustomization::OnDuplicateNode() const
 	{
 		if (const TSharedPtr<IPropertyHandleArray> ArrayHandle = ParentHandle->AsArray())
 		{
+			TGuardValue<bool> NewIDs(UScriptableObject::bNewIDsOnDuplicate, true);
 			ArrayHandle->DuplicateItem(Index);
 		}
 	}

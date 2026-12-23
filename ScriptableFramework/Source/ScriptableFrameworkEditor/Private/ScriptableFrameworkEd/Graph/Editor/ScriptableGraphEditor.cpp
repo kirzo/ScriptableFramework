@@ -1254,6 +1254,9 @@ void FScriptableGraphEditor::OnPasteAtCursor()
 
 	if (NewRuntimeNodes.IsEmpty()) return;
 
+	// Each node was imported on its own, so one that reads another pasted node still names the original.
+	UScriptableObject::RetargetBindings(TArray<UScriptableObject*>(NewRuntimeNodes));
+
 	const FScopedTransaction Transaction(LOCTEXT("PasteNodes", "Paste Nodes"));
 	GraphAsset->Modify();
 	EdGraph->Modify();
@@ -1290,26 +1293,6 @@ void FScriptableGraphEditor::OnPasteAtCursor()
 	for (int32 i = 0; i < NewRuntimeNodes.Num(); ++i)
 	{
 		UScriptableNode* NewRuntimeNode = NewRuntimeNodes[i];
-
-		// The deserialized runtime got a fresh BindingID, but its PropertyBindings still carry the
-		// old one in TargetPath. Re-stamp them to the new instance (as in OnPasteNode).
-		const FGuid NewGuid = NewRuntimeNode->GetBindingID();
-		for (FScriptablePropertyBinding& Binding : NewRuntimeNode->GetPropertyBindings().Bindings)
-		{
-			Binding.TargetPath.SetStructID(NewGuid);
-		}
-
-		if (UScriptableNode_Task* TaskWrapper = Cast<UScriptableNode_Task>(NewRuntimeNode))
-		{
-			if (UScriptableTask* InnerTask = TaskWrapper->Task)
-			{
-				const FGuid InnerNewGuid = InnerTask->GetBindingID();
-				for (FScriptablePropertyBinding& Binding : InnerTask->GetPropertyBindings().Bindings)
-				{
-					Binding.TargetPath.SetStructID(InnerNewGuid);
-				}
-			}
-		}
 
 		GraphAsset->Nodes.Add(NewRuntimeNode);
 

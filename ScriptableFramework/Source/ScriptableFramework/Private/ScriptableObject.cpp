@@ -8,6 +8,7 @@
 #include "GameFramework/Actor.h"
 #include "Misc/SecureHash.h"
 #include "UObject/ObjectSaveContext.h"
+#include "UObject/UObjectHash.h"
 
 DEFINE_LOG_CATEGORY(LogScriptableObject);
 
@@ -61,13 +62,101 @@ void UScriptableObject::PostLoad()
 	}
 }
 
+#if WITH_EDITOR
+bool UScriptableObject::bNewIDsOnDuplicate = false;
+
 void UScriptableObject::PostEditImport()
 {
 	Super::PostEditImport();
-	BindingID = FGuid::NewGuid();
+
+	PreviousBindingID = BindingID;
+	MakeBindingIDsUnique();
 }
 
-#if WITH_EDITOR
+void UScriptableObject::MakeBindingIDsUnique()
+{
+	UObject* Owner = GetOuter();
+	while (Owner->IsA<UScriptableObject>())
+	{
+		Owner = Owner->GetOuter();
+	}
+
+	TArray<UObject*> Objects;
+	GetObjectsWithOuter(Owner, Objects, EGetObjectsFlags::IncludeNestedObjects);
+
+	TSet<FGuid> AllIDs;
+	TSet<FGuid> TakenIDs;
+	TArray<UScriptableObject*> OwnObjects;
+	for (UObject* Object : Objects)
+	{
+		if (UScriptableObject* ScriptableObject = Cast<UScriptableObject>(Object))
+		{
+			AllIDs.Add(ScriptableObject->BindingID);
+			if (ScriptableObject == this || ScriptableObject->IsIn(this))
+			{
+				OwnObjects.Add(ScriptableObject);
+			}
+			else
+			{
+				TakenIDs.Add(ScriptableObject->BindingID);
+			}
+		}
+	}
+
+	// Derived from the old ID, so a Blueprint and its instances give their copies the same one.
+	static const FGuid Salt(0x5C1F7A3B, 0x9E0D4C26, 0xB7823F15, 0x64A9D0E8);
+	for (UScriptableObject* Object : OwnObjects)
+	{
+		if (TakenIDs.Contains(Object->BindingID))
+		{
+			Object->PreviousBindingID = Object->BindingID;
+			do
+			{
+				Object->BindingID = FGuid::Combine(Object->BindingID, Salt);
+			} while (AllIDs.Contains(Object->BindingID));
+			AllIDs.Add(Object->BindingID);
+		}
+	}
+
+	RetargetBindings({ this });
+}
+
+void UScriptableObject::RetargetBindings(TConstArrayView<UScriptableObject*> Copies)
+{
+	TArray<UObject*> Objects;
+	for (UScriptableObject* Copy : Copies)
+	{
+		Objects.Add(Copy);
+		GetObjectsWithOuter(Copy, Objects, EGetObjectsFlags::IncludeNestedObjects);
+	}
+
+	TMap<FGuid, FGuid> NewIDs;
+	for (const UObject* Object : Objects)
+	{
+		const UScriptableObject* ScriptableObject = Cast<UScriptableObject>(Object);
+		if (ScriptableObject && ScriptableObject->PreviousBindingID.IsValid())
+		{
+			NewIDs.Add(ScriptableObject->PreviousBindingID, ScriptableObject->BindingID);
+		}
+	}
+
+	for (UObject* Object : Objects)
+	{
+		if (UScriptableObject* ScriptableObject = Cast<UScriptableObject>(Object))
+		{
+			for (FScriptablePropertyBinding& Binding : ScriptableObject->PropertyBindings.Bindings)
+			{
+				Binding.TargetPath.SetStructID(ScriptableObject->BindingID);
+				if (const FGuid* NewSourceID = NewIDs.Find(Binding.SourceID))
+				{
+					Binding.SourceID = *NewSourceID;
+					Binding.SourcePath.SetStructID(*NewSourceID);
+				}
+			}
+		}
+	}
+}
+
 void UScriptableObject::BakeAutoBindings()
 {
 	// No world = design-time owner (CDO/archetype, or an asset subobject like a graph task) -> bake.
@@ -176,6 +265,11 @@ void UScriptableObject::PostEditChangeChainProperty(FPropertyChangedChainEvent& 
 void UScriptableObject::PostDuplicate(bool bDuplicateForPIE)
 {
 	Super::PostDuplicate(bDuplicateForPIE);
+
+	if (bNewIDsOnDuplicate)
+	{
+		MakeBindingIDsUnique();
+	}
 
 	// A PIE duplicate inherits the original's bindings and may not be parented to its world yet here,
 	// so the world gate in BakeAutoBindings can't catch it — skip explicitly. Editor duplicates rebake.

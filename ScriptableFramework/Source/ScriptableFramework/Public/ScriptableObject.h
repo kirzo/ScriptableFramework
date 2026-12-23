@@ -28,10 +28,10 @@ public:
 
 	virtual void PostInitProperties() override;
 	virtual void PostLoad() override;
-	virtual void PostEditImport() override;
 	virtual UWorld* GetWorld() const override final { return (WorldPrivate ? WorldPrivate : GetWorld_Uncached()); }
 
 #if WITH_EDITOR
+	virtual void PostEditImport() override;
 	virtual void PreSave(FObjectPreSaveContext SaveContext) override;
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
 	virtual void PostEditChangeChainProperty(FPropertyChangedChainEvent& PropertyChangedEvent) override;
@@ -40,6 +40,15 @@ public:
 public:
 	/** Re-bakes the auto-bindings on this object. Normally invoked via PreSave / PostEditChange / PostDuplicate; expose it so editor code that mutates context shape externally (e.g. the Context popup on FScriptableContainer) can trigger the refresh without going through those hooks. */
 	void BakeAutoBindings();
+
+	/** Gives new IDs to this object and the ones inside it where their owner already has them, as with a copy next to its original. The bindings between them follow. */
+	void MakeBindingIDsUnique();
+
+	/** Points the bindings of objects copied together at the copies instead of the originals. */
+	static void RetargetBindings(TConstArrayView<UScriptableObject*> Copies);
+
+	/** Set while the editor duplicates an item in place. Anywhere else a duplicate keeps its IDs: running a task depends on it. */
+	static bool bNewIDsOnDuplicate;
 
 	/**
 	 * Returns a user-friendly title of this condition.
@@ -204,7 +213,12 @@ private:
 	/** Unique identifier for bindings. Persists across duplication. */
 	UPROPERTY(meta = (NoBinding))
 	FGuid BindingID;
-	
+
+#if WITH_EDITORONLY_DATA
+	/** BindingID of the original this was copied from, for the bindings that still name it. */
+	FGuid PreviousBindingID;
+#endif
+
 	/** Data bindings definition. */
 	UPROPERTY(meta = (NoBinding))
 	FScriptablePropertyBindings PropertyBindings;
