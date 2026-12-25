@@ -13,7 +13,8 @@ public class ScriptableFrameworkSequencer : ModuleRules
 			{
 				"Core",
 				"LevelSequence",
-				"MovieScene"
+				"MovieScene",
+				"ScriptableFramework"
 			}
 			);
 
@@ -22,7 +23,8 @@ public class ScriptableFrameworkSequencer : ModuleRules
 			{
 				"CoreUObject",
 				"Engine",
-				"ScriptableFramework"
+				"KzLib",
+				"PropertyBindingUtils"
 			}
 			);
 	}

@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "1.0",
 	"FriendlyName": "Scriptable Framework - Sequencer Integration",
-	"Description": "Adds Sequencer tasks (play level sequence, wait for finish, set playback position, etc.) to the Scriptable Framework. Requires the LevelSequence plugin.",
+	"Description": "Adds Sequencer tasks (play level sequence, wait for finish, set playback position, etc.) to the Scriptable Framework, and a Sequencer track that runs scriptable actions. Requires the LevelSequence plugin.",
 	"Category": "Scripting",
 	"CreatedBy": "kirzo",
 	"CreatedByURL": "https://kirzo.dev",
@@ -20,11 +20,20 @@
 			"Name": "ScriptableFrameworkSequencer",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "ScriptableFrameworkSequencerEditor",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit"
 		}
 	],
 	"Plugins": [
 		{
 			"Name": "ScriptableFramework",
+			"Enabled": true
+		},
+		{
+			"Name": "KzLib",
 			"Enabled": true
 		}
 	]

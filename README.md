@@ -76,7 +76,7 @@ ScriptableFramework ships as a **family of independent Unreal plugins** so you c
 | **`ScriptableFramework`** | `ScriptableFramework` (Runtime), `ScriptableFrameworkConverters` (Runtime), `ScriptableFrameworkUncooked` (UncookedOnly), `ScriptableFrameworkEditor` (Editor) | ✅ | Core: ScriptableObject, Tasks, Actions, Conditions, Requirements, **Scriptable Graphs**, Bindings + Converters, Context, Locals, Async, and the full editor toolkit + graph editor. |
 | **`ScriptableFrameworkAI`** | `ScriptableFrameworkAI` (Runtime) | 🔲 | StateTree integration — `Run StateTree` task with dynamic parameter binding. |
 | **`ScriptableFrameworkGAS`** | `ScriptableFrameworkGAS` (Runtime) | 🔲 | Gameplay Ability System — granting abilities, sending events, tag management. |
-| **`ScriptableFrameworkSequencer`** | `ScriptableFrameworkSequencer` (Runtime) | 🔲 | Level Sequence — play sequences, wait for finish, set playback position. |
+| **`ScriptableFrameworkSequencer`** | `ScriptableFrameworkSequencer` (Runtime) | 🔲 | Level Sequence — play sequences, wait for finish, set playback position, and run actions from a sequence. |
 | **`ScriptableFrameworkUI`** | `ScriptableFrameworkUI` (Runtime) | 🔲 | UMG — create / remove widget tasks. |
 | **`ScriptableFrameworkLimbic`** | `ScriptableFrameworkLimbic` (Runtime) | 🔲 | [Limbic](https://github.com/kirzo/Limbic) — make a target, set and stop puppeteers in the slots of a character's Limbic nodes. Requires the Limbic plugin. |
 
@@ -357,6 +357,12 @@ All nodes have rich editor display titles so logic reads naturally even before y
 - **`UScriptableTask_WaitForLevelSequenceFinish`** — pure waiter: subscribes to `OnFinished` on a player that's already playing and finishes when the sequence ends. Skips waiting if the player is null or already idle.
 - **`UScriptableTask_SetLevelSequencePlaybackPosition`** — synchronously sets the playback position of a player using a full `FMovieSceneSequencePlaybackParams` (frame, evaluation type, jump behavior, …) and finishes immediately.
 
+It also adds a Sequencer track, **Scriptable Actions** (`UScriptableActionTrack`), to the sequence or to any of its bindings, that runs actions as the sequence plays:
+
+- **Once** sections run their action when the sequence reaches them. **While Inside** sections stop and reset it when the sequence leaves them, so a task with *Revert On Reset* lasts as long as the section.
+- The action is edited in the section's details. Its context is the sequence's bindings, by name, plus `SequencePlayer`; under a binding, its tasks target that actor by default, and renaming a binding keeps them bound.
+- Actions run in game and in PIE, never while scrubbing. A sequence that is stopped runs no more of them and undoes the open sections. The sequence does not wait for an action.
+
 Combined with the rest of the framework, you can sequence cinematics with gameplay logic naturally: *grant ability → wait sequence → send event → run another asset*, all in one Action or Graph.
 
 ### UMG / Widget Integration
@@ -425,7 +431,7 @@ Beyond the graph editor, `ScriptableFrameworkEditor` is a sizeable toolkit for t
 - **Optional** plugins (each opt-in via its own `.uplugin`):
   - `ScriptableFrameworkAI` requires `StateTree` and `GameplayStateTree`.
   - `ScriptableFrameworkGAS` requires `GameplayAbilities`.
-  - `ScriptableFrameworkSequencer` requires `LevelSequence` / `MovieScene` (engine modules, no extra plugin).
+  - `ScriptableFrameworkSequencer` requires `LevelSequence` / `MovieScene` (engine modules, no extra plugin) and KzLib.
   - `ScriptableFrameworkUI` requires `UMG` (engine module, no extra plugin).
 
 > ℹ️ ScriptableFramework's only third-party dependency is **KzLib**. Everything else is pure Unreal.
