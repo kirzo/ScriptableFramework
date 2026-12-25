@@ -288,8 +288,8 @@ EVisibility FScriptableContainerCustomization::GetLocalsButtonVisibility() const
 
 EVisibility FScriptableContainerCustomization::GetContextButtonVisibility() const
 {
-	// Explicit opt-out from the wrapping customization (e.g. NestedRequirement / NestedAction).
-	if (!bShowContextButton)
+	// Explicit opt-out from the wrapping customization (e.g. NestedRequirement / NestedAction), or from the property, whose owner builds the context.
+	if (!bShowContextButton || StructHandle->HasMetaData(TEXT("NoContextEdit")))
 	{
 		return EVisibility::Collapsed;
 	}
