@@ -72,6 +72,7 @@ FScriptableFrameworkEditorStyle::FScriptableFrameworkEditorStyle()
 		{ TEXT("ScriptableFrameworkSequencer"), TEXT("ScriptableTask_PlayLevelSequence"), TEXT("ScriptableTask_PlayLevelSequence") },
 		{ TEXT("ScriptableFrameworkSequencer"), TEXT("ScriptableTask_SetLevelSequencePlaybackPosition"), TEXT("ScriptableTask_SetLevelSequencePlaybackPosition") },
 		{ TEXT("ScriptableFrameworkSequencer"), TEXT("ScriptableTask_WaitForLevelSequenceFinish"), TEXT("ScriptableTask_WaitForLevelSequenceFinish") },
+		{ TEXT("ScriptableFrameworkSequencer"), TEXT("ScriptableActionTrack"), TEXT("ScriptableActionTrack") },
 		{ TEXT("ScriptableFrameworkUI"), TEXT("ScriptableTask_CreateWidget"), TEXT("ScriptableTask_CreateWidget") },
 		{ TEXT("ScriptableFrameworkUI"), TEXT("ScriptableTask_RemoveWidget"), TEXT("ScriptableTask_RemoveWidget") },
 		{ TEXT("ScriptableFrameworkLimbic"), TEXT("ScriptableTask_SetLimbicSlot"), TEXT("ScriptableTask_SetLimbicSlot") },

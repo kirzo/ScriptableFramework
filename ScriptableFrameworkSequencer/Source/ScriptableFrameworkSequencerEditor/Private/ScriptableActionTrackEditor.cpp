@@ -14,6 +14,7 @@
 #include "SequencerSectionPainter.h"
 #include "Sequencer/ScriptableActionTrack.h"
 #include "Styling/AppStyle.h"
+#include "Styling/SlateIconFinder.h"
 
 #define LOCTEXT_NAMESPACE "ScriptableActionTrackEditor"
 
@@ -99,12 +100,17 @@ FText FScriptableActionTrackEditor::GetDisplayName() const
 	return LOCTEXT("DisplayName", "Scriptable Actions");
 }
 
+const FSlateBrush* FScriptableActionTrackEditor::GetIconBrush() const
+{
+	return FSlateIconFinder::FindIconBrushForClass(UScriptableActionTrack::StaticClass());
+}
+
 void FScriptableActionTrackEditor::BuildAddTrackMenu(FMenuBuilder& MenuBuilder)
 {
 	MenuBuilder.AddMenuEntry(
 		LOCTEXT("AddTrack", "Scriptable Actions"),
 		LOCTEXT("AddTrackTooltip", "Runs scriptable actions at points and over ranges of the sequence, in game."),
-		FSlateIcon(),
+		FSlateIconFinder::FindIconForClass(UScriptableActionTrack::StaticClass()),
 		FUIAction(FExecuteAction::CreateSP(this, &FScriptableActionTrackEditor::AddTracks, TArray<FGuid>{ FGuid() })));
 }
 
@@ -113,7 +119,7 @@ void FScriptableActionTrackEditor::BuildObjectBindingTrackMenu(FMenuBuilder& Men
 	MenuBuilder.AddMenuEntry(
 		LOCTEXT("AddTrack", "Scriptable Actions"),
 		LOCTEXT("AddObjectTrackTooltip", "Runs scriptable actions on this object, at points and over ranges of the sequence, in game."),
-		FSlateIcon(),
+		FSlateIconFinder::FindIconForClass(UScriptableActionTrack::StaticClass()),
 		FUIAction(FExecuteAction::CreateSP(this, &FScriptableActionTrackEditor::AddTracks, ObjectBindings)));
 }
 
